@@ -1,0 +1,96 @@
+name = "Jumper"
+author = "example"
+color = [
+    200,
+    140,
+    70,
+]
+
+[brain]
+frequency = 0.932076365588528
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.17096782698963597
+width = 0.10600123444426685
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.08970768488366836
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.675309437284014
+angle = -71.49292939110397
+length = 0.3132495874570035
+width = 0.09682357111388563
+amplitude = 26.54021108244626
+offset = 24.329853573105396
+phase = 44.40240374988096
+depth = 0.08802916734329744
+side = -1.0
+splay = 29.945460735875358
+axis = "yaw"
+mirror = true
+mirror_phase = 245.14849793229413
+
+[[segment]]
+parent = 1
+attach = 0.9730775813194281
+angle = 180.0
+length = 0.2178642883584439
+width = 0.14976147109314342
+amplitude = 45.59512785616322
+offset = 41.11351719392121
+phase = 38.620015705903825
+depth = 0.10824196424605009
+side = 0.33043375363488914
+splay = 25.155458264891266
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.9048520544097238
+angle = -180.0
+length = 0.3390675983764658
+width = 0.10051383664247591
+amplitude = 27.93086486810403
+offset = 45.0
+phase = -42.60323722727355
+depth = 0.09992350943034739
+side = -0.7062925191194256
+splay = 23.837792270975868
+axis = "pitch"
+mirror = true
+mirror_phase = 119.9736476583501
+
+[[segment]]
+parent = 3
+attach = 0.20018320725342154
+angle = 136.66276540616002
+length = 0.5071639383546209
+width = 0.0810468281939132
+amplitude = 60.0
+offset = 8.13297799159188
+phase = -97.40470432537113
+depth = 0.11033158511738969
+side = -0.8314234734461879
+splay = -41.61131167082086
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d jump body"
+fitness = 35.99473237991333
+evaluations = 8000

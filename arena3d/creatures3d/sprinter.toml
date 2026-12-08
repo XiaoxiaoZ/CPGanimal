@@ -1,0 +1,128 @@
+name = "Sprinter"
+author = "example"
+color = [
+    90,
+    170,
+    90,
+]
+
+[brain]
+frequency = 1.7204203297102507
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.35
+width = 0.08
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.16
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -1.0
+angle = 180.0
+length = 0.35
+width = 0.06
+amplitude = 26.624835112629444
+offset = -15.870699404817842
+phase = 141.4120449433973
+depth = 0.1
+side = 0.0
+splay = 0.0
+axis = "yaw"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 1.0
+angle = 0.0
+length = 0.15
+width = 0.08
+amplitude = 0.0
+offset = -34.60587182193349
+phase = -159.5790501830075
+depth = 0.1
+side = 0.0
+splay = 0.0
+axis = "yaw"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.7
+angle = -30.0
+length = 0.2
+width = 0.05
+amplitude = 0.0
+offset = 45.0
+phase = -15.226281998499871
+depth = 0.0
+side = 1.0
+splay = 90.0
+axis = "yaw"
+mirror = true
+mirror_phase = 335.03314610158253
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -60.0
+length = 0.12
+width = 0.05
+amplitude = 33.614854592446875
+offset = 45.0
+phase = -40.04140911307934
+depth = 0.0
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.7
+angle = -30.0
+length = 0.2
+width = 0.05
+amplitude = 5.356196586072807
+offset = 45.0
+phase = -117.27880640456627
+depth = 0.0
+side = 1.0
+splay = 90.0
+axis = "yaw"
+mirror = true
+mirror_phase = 322.6379801134592
+
+[[segment]]
+parent = 5
+attach = 1.0
+angle = -60.0
+length = 0.12
+width = 0.05
+amplitude = 3.1164230493322624
+offset = -10.541733688113638
+phase = 9.537249073517046
+depth = 0.0
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d race brain"
+fitness = 11.299669485416617
+evaluations = 8000

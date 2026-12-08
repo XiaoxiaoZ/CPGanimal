@@ -1,0 +1,74 @@
+# A two-legged creature like a T. rex: a level body balanced on two legs,
+# the long tail behind as a counterweight to the head in front. The legs
+# (thigh, shin, foot) are a mirrored pair, half a cycle apart: they step in
+# turn. The ankle is under the hip and the foot under the centre of mass,
+# and the body is slim: every joint has the same motor, so a heavy body
+# would make the bent legs give way. Untrained: it has to learn to stay up
+# (arena3d train --upright).
+name = "T. rex"
+author = "example"
+color = [120, 140, 70]
+
+[brain]
+frequency = 1.0
+coupling = 4.0
+
+# Body.
+[[segment]]
+length = 0.35
+width = 0.1
+depth = 0.12
+
+# Tail, straight back.
+[[segment]]
+parent = 0
+attach = -1.0
+angle = 180.0
+length = 0.35
+width = 0.06
+depth = 0.06
+amplitude = 5.0
+
+# Neck and head, forward and a little up.
+[[segment]]
+parent = 0
+attach = 1.0
+angle = 20.0
+length = 0.2
+width = 0.08
+depth = 0.08
+amplitude = 5.0
+
+# Thigh, from the hip a little behind the middle, down and forward.
+[[segment]]
+parent = 0
+attach = -0.3
+side = 0.7
+angle = -70.0
+length = 0.2
+width = 0.06
+depth = 0.06
+amplitude = 15.0
+mirror = true
+
+# Shin, folded back down, so that the ankle is under the hip.
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -40.0
+length = 0.2
+width = 0.05
+depth = 0.05
+amplitude = 10.0
+phase = 90.0
+
+# Foot, flat on the ground, pointing forward: under the centre of mass.
+[[segment]]
+parent = 4
+attach = 1.0
+angle = 110.0
+length = 0.16
+width = 0.05
+depth = 0.08
+amplitude = 5.0
+phase = 180.0

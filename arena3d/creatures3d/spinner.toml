@@ -1,0 +1,96 @@
+name = "Spinner"
+author = "example"
+color = [
+    200,
+    140,
+    70,
+]
+
+[brain]
+frequency = 1.9259539197546476
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.5
+width = 0.12
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.25
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.8
+angle = -90.0
+length = 0.22
+width = 0.06
+amplitude = 11.072417127480612
+offset = -45.0
+phase = -37.81661827271452
+depth = 0.0
+side = 1.0
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 224.90016937455587
+
+[[segment]]
+parent = 1
+attach = 1.0
+angle = 20.0
+length = 0.2
+width = 0.05
+amplitude = 28.289712419490773
+offset = 10.236037626027397
+phase = 62.01628937293157
+depth = 0.0
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.8
+angle = -90.0
+length = 0.22
+width = 0.06
+amplitude = 60.0
+offset = 14.885606587794769
+phase = 98.20062279280393
+depth = 0.0
+side = 1.0
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 27.61398690390375
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -20.0
+length = 0.2
+width = 0.05
+amplitude = 43.11772243935562
+offset = -45.0
+phase = 83.81756530347934
+depth = 0.0
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d turn brain"
+fitness = 1487.5515174544403
+evaluations = 8000

@@ -1,0 +1,112 @@
+name = "Mutant"
+author = "example"
+color = [
+    200,
+    140,
+    70,
+]
+
+[brain]
+frequency = 2.9548061843379836
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.6650511873896703
+width = 0.05
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.20692419765299513
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.9683864418856023
+angle = -99.28818345351503
+length = 0.19100977299828115
+width = 0.11472110626372856
+amplitude = 0.0
+offset = 2.003612711545969
+phase = -54.66619193457723
+depth = 0.05
+side = 1.0
+splay = 10.378398570953962
+axis = "pitch"
+mirror = true
+mirror_phase = 171.85753042157162
+
+[[segment]]
+parent = 1
+attach = 0.6160549901721892
+angle = 5.126172284142484
+length = 0.27492116301239766
+width = 0.07951654677756567
+amplitude = 24.60095820464699
+offset = 3.991907961832233
+phase = 154.57372351923647
+depth = 0.05191950559911565
+side = 1.0
+splay = 8.00045763235127
+axis = "pitch"
+mirror = false
+mirror_phase = 165.18424613646792
+
+[[segment]]
+parent = 0
+attach = -0.897963962388413
+angle = -90.0
+length = 0.22
+width = 0.0719913989895251
+amplitude = 30.0
+offset = -14.257125872653194
+phase = -150.48288361346295
+depth = 0.0797997537178756
+side = 1.0
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.5678809856214395
+angle = 132.4106648869365
+length = 0.1983312790358575
+width = 0.05
+amplitude = 10.774822510033943
+offset = -5.717249321509733
+phase = 133.9982579218945
+depth = 0.05254458921935294
+side = -0.10183150452028689
+splay = -59.15548410096007
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 2
+attach = 0.1649462623390172
+angle = 32.68405835407202
+length = 0.2623441618191893
+width = 0.05
+amplitude = 20.331492560123873
+offset = 0.0
+phase = -180.0
+depth = 0.07743001885311938
+side = 0.3573466082346217
+splay = 41.086136252567485
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d race structure"
+fitness = 17.8230820814607
+evaluations = 6000

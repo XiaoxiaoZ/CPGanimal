@@ -1,0 +1,96 @@
+name = "Hill Dog"
+author = "example"
+color = [
+    200,
+    140,
+    70,
+]
+
+[brain]
+frequency = 2.3263461585837035
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.36520263208435305
+width = 0.10656570059796616
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.1309915932996112
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.9834815154396175
+angle = 8.901546233617523
+length = 0.5122171274016191
+width = 0.053386602058281614
+amplitude = 11.124534139332727
+offset = -32.7457815321732
+phase = -35.59633925920869
+depth = 0.0865882447378667
+side = 0.4707076444317779
+splay = 40.67159422924132
+axis = "pitch"
+mirror = true
+mirror_phase = 160.92908257833943
+
+[[segment]]
+parent = 1
+attach = 0.9703049967432054
+angle = 10.651090835335253
+length = 0.4910816981074738
+width = 0.08305114088625248
+amplitude = 48.67154358219222
+offset = 1.4780073929096247
+phase = 161.07327438589016
+depth = 0.07701189186153647
+side = -0.07380800608831373
+splay = 45.43197298649571
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.09640136132883415
+angle = -160.39882951099202
+length = 0.3266665337741503
+width = 0.10409822266911065
+amplitude = 59.596959579625874
+offset = -27.79554970975717
+phase = -107.86183177849115
+depth = 0.11964324850493283
+side = 0.8410143708881246
+splay = -72.9069699866184
+axis = "yaw"
+mirror = true
+mirror_phase = 184.3218136670701
+
+[[segment]]
+parent = 3
+attach = -0.5372490359012395
+angle = -47.39815255991371
+length = 0.25611631174307925
+width = 0.11695999071250188
+amplitude = 16.691363398985978
+offset = 31.168835655237785
+phase = 33.071314889434035
+depth = 0.09443497981695301
+side = 0.3118739033122413
+splay = -77.11470638060722
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "race3d body"
+fitness = 21.11858894440336
+evaluations = 6000

@@ -1,0 +1,96 @@
+name = "Trotter"
+author = "example"
+color = [
+    200,
+    140,
+    70,
+]
+
+[brain]
+frequency = 2.9543013208215
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.5
+width = 0.12
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.25
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.8
+angle = -90.0
+length = 0.22
+width = 0.06
+amplitude = 22.770421399187438
+offset = -14.936912868724768
+phase = 38.89457833583384
+depth = 0.0
+side = 1.0
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 192.98017649302463
+
+[[segment]]
+parent = 1
+attach = 1.0
+angle = 20.0
+length = 0.2
+width = 0.05
+amplitude = 43.80992643777898
+offset = 31.747925665883884
+phase = 1.2295200950300966
+depth = 0.0
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.8
+angle = -90.0
+length = 0.22
+width = 0.06
+amplitude = 0.0
+offset = -17.291274195958636
+phase = -3.151762760016908
+depth = 0.0
+side = 1.0
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 0.0
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -20.0
+length = 0.2
+width = 0.05
+amplitude = 22.173987904380215
+offset = -43.408672395074326
+phase = 58.50281197261498
+depth = 0.0
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "race3d brain"
+fitness = 17.864498186111437
+evaluations = 8000
