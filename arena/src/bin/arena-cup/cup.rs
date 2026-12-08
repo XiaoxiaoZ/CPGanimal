@@ -122,8 +122,12 @@ struct Match {
 
 struct Bracket {
     event: Event,
-    seed: u64,
-    rules: Rules,
+    /// The folder's rules at the draw; each round's field is applied to them.
+    base: Rules,
+    /// The field of each round (its environment seed), and the rules it gives.
+    /// A round's field can be changed until one of its matches is played.
+    fields: Vec<u64>,
+    rules: Vec<Rules>,
     contestants: Vec<Contestant>,
     rounds: Vec<Vec<Match>>,
     /// The folder of the creatures: the results go to its `cup-results`.
@@ -140,20 +144,32 @@ struct Bracket {
 #[derive(Serialize, Deserialize)]
 struct Report {
     event: Event,
-    environment_seed: u64,
-    environment: String,
     drawn_at: String,
     champion: String,
     contestants: Vec<Contestant>,
     rounds: Vec<RoundReport>,
-    rules: Rules,
+    /// The folder's rules at the draw (its arena.toml); each round's field is applied to them.
+    #[serde(default)]
+    folder_rules: Rules,
     /// The same rules as an `arena.toml`: read back exactly (JSON numbers may not be).
-    rules_toml: String,
+    #[serde(default)]
+    folder_rules_toml: String,
+    /// Files saved before every round had its own field: the one field of
+    /// the cup, and the cup's rules (read only).
+    #[serde(default, skip_serializing)]
+    environment_seed: Option<u64>,
+    #[serde(default, skip_serializing)]
+    rules_toml: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
 struct RoundReport {
     name: String,
+    /// The field of this round.
+    #[serde(default)]
+    environment_seed: Option<u64>,
+    #[serde(default)]
+    environment: String,
     matches: Vec<MatchReport>,
 }
 
@@ -218,10 +234,12 @@ impl Bracket {
             rounds.push(vec![Match::default(); k]);
         }
         let now = chrono::Local::now();
+        let n = rounds.len();
         let mut b = Self {
             event,
-            seed,
-            rules: cup_rules(rules, event, seed),
+            base: rules.clone(),
+            fields: vec![seed; n],
+            rules: vec![cup_rules(rules, event, seed); n],
             contestants: entrants
                 .iter()
                 .map(|e| Contestant {
@@ -271,8 +289,29 @@ impl Bracket {
         p.map_or(String::new(), |i| self.contestants[i].name.clone())
     }
 
-    fn environment(&self) -> String {
-        field_text(self.event, self.seed, &self.rules)
+    /// The round being played: the round of the next match (the final, once
+    /// the cup is over).
+    fn current_round(&self) -> usize {
+        self.next().map_or(self.rounds.len() - 1, |(r, _)| r)
+    }
+
+    /// The round whose field can still be chosen: the round of the next
+    /// match, until one of its matches has been played.
+    fn open_round(&self) -> Option<usize> {
+        let (r, _) = self.next()?;
+        (!self.rounds[r].iter().any(|m| m.outcome.is_some())).then_some(r)
+    }
+
+    /// Put round `r`, and the rounds after it, on the field of `seed`.
+    fn set_field(&mut self, r: usize, seed: u64) {
+        for k in r..self.rounds.len() {
+            self.fields[k] = seed;
+            self.rules[k] = cup_rules(&self.base, self.event, seed);
+        }
+    }
+
+    fn environment(&self, r: usize) -> String {
+        field_text(self.event, self.fields[r], &self.rules[r])
     }
 
     fn report(&self) -> Report {
@@ -283,6 +322,8 @@ impl Bracket {
             .enumerate()
             .map(|(r, round)| RoundReport {
                 name: round_name(r, n),
+                environment_seed: Some(self.fields[r]),
+                environment: self.environment(r),
                 matches: round
                     .iter()
                     .enumerate()
@@ -302,14 +343,14 @@ impl Bracket {
             .collect();
         Report {
             event: self.event,
-            environment_seed: self.seed,
-            environment: self.environment(),
             drawn_at: self.drawn_at.clone(),
             champion: self.name(self.champion()),
             contestants: self.contestants.clone(),
             rounds,
-            rules: self.rules.clone(),
-            rules_toml: toml::to_string(&self.rules).unwrap_or_default(),
+            folder_rules: self.base.clone(),
+            folder_rules_toml: toml::to_string(&self.base).unwrap_or_default(),
+            environment_seed: None,
+            rules_toml: None,
         }
     }
 
@@ -318,7 +359,16 @@ impl Bracket {
     fn open(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let report: Report = serde_json::from_str(&text).map_err(|e| format!("{} is not a saved cup that this program can open: {e}", path.display()))?;
-        let rules: Rules = toml::from_str(&report.rules_toml).map_err(|e| format!("{}: {e}", path.display()))?;
+        let broken = || format!("{}: the bracket in this file is broken", path.display());
+        let (base_toml, fields) = match (&report.rules_toml, report.environment_seed) {
+            // Saved before every round had its own field: the whole cup on one
+            // field. Its rules already have the field, and putting the same
+            // field on them again changes nothing.
+            (Some(rules), Some(seed)) if report.folder_rules_toml.is_empty() => (rules.clone(), vec![seed; report.rounds.len()]),
+            _ => (report.folder_rules_toml.clone(), report.rounds.iter().map(|r| r.environment_seed).collect::<Option<Vec<u64>>>().ok_or_else(broken)?),
+        };
+        let base: Rules = toml::from_str(&base_toml).map_err(|e| format!("{}: {e}", path.display()))?;
+        let rules = fields.iter().map(|&seed| cup_rules(&base, report.event, seed)).collect();
         let rounds: Vec<Vec<Match>> = report
             .rounds
             .into_iter()
@@ -338,11 +388,12 @@ impl Bracket {
             m.players.iter().flatten().all(|&i| i < n) && m.winner.is_none_or(|w| m.players.contains(&Some(w))) && (m.outcome.is_none() || m.played.is_some())
         });
         if !shape || !players {
-            return Err(format!("{}: the bracket in this file is broken", path.display()));
+            return Err(broken());
         }
         let mut b = Self {
             event: report.event,
-            seed: report.environment_seed,
+            base,
+            fields,
             rules,
             contestants: report.contestants,
             rounds,
@@ -369,15 +420,16 @@ impl Bracket {
         // The same as a table, for a spreadsheet.
         let q = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
         let num = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.4}"));
-        let mut csv = String::from("round,match,left,right,winner,decided_by,left_distance_m,right_distance_m,sumo_end,sumo_time_s,sumo_margin,played_at\n");
+        let mut csv = String::from("round,environment_seed,match,left,right,winner,decided_by,left_distance_m,right_distance_m,sumo_end,sumo_time_s,sumo_margin,played_at\n");
         for (r, round) in self.rounds.iter().enumerate() {
             for (m, x) in round.iter().enumerate() {
                 let Some(o) = &x.outcome else { continue };
                 let d = o.distances_m.unwrap_or([None, None]);
                 let s = o.sumo.as_ref();
                 csv += &format!(
-                    "{},{},{},{},{},{},{},{},{},{},{},{}\n",
+                    "{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                     q(&round_name(r, n)),
+                    self.fields[r],
                     m + 1,
                     q(&self.name(x.players[0])),
                     q(&self.name(x.players[1])),
@@ -584,7 +636,7 @@ impl Cup {
                 let matches = b.rounds.iter().flatten().filter(|m| !m.bye).count();
                 let name = path.file_name().map_or_else(String::new, |f| f.to_string_lossy().into_owned());
                 self.message = Some((format!("Opened {name}: {played} of {matches} matches played."), false));
-                (self.event, self.seed) = (b.event, b.seed);
+                (self.event, self.seed) = (b.event, b.fields[b.current_round()]);
                 self.bracket = Some(b);
                 self.show = None;
                 self.sound.stop();
@@ -638,7 +690,7 @@ impl Cup {
         let replay = x.outcome.is_some().then(|| usize::from(x.winner != Some(p0)));
         let parse = |c: &Contestant, text: &str| -> Result<Creature, String> {
             let creature: Creature = toml::from_str(text).map_err(|e| format!("{}: {e}", c.name))?;
-            creature.validate(&b.rules).map_err(|e| format!("{} breaks the rules: {}", c.name, e.join("; ")))?;
+            creature.validate(&b.rules[r]).map_err(|e| format!("{} breaks the rules: {}", c.name, e.join("; ")))?;
             Ok(creature)
         };
         let loaded = files.and_then(|f| Ok(([parse(&b.contestants[p0], &f[0])?, parse(&b.contestants[p1], &f[1])?], f)));
@@ -649,7 +701,8 @@ impl Cup {
                 return;
             }
         };
-        let rules = &b.rules;
+        // The round's field.
+        let rules = &b.rules[r];
         let arenas = match b.event {
             Event::Race => vec![Arena::race(&creatures[0], rules), Arena::race(&creatures[1], rules)],
             Event::Sumo => vec![Arena::sumo(&creatures[0], &creatures[1], rules)],
@@ -694,7 +747,7 @@ impl Cup {
             Some(w) => w,
             None => {
                 let Some(b) = &mut self.bracket else { return };
-                let (side, decided_by, distances, sumo) = decide(show, b.seed);
+                let (side, decided_by, distances, sumo) = decide(show, b.fields[show.round]);
                 let x = &mut b.rounds[show.round][show.index];
                 x.winner = x.players[side];
                 x.outcome = Some(Outcome {
@@ -828,30 +881,68 @@ impl Cup {
             self.match_controls(ui);
             ui.separator();
         }
-        let locked = self.bracket.as_ref().is_some_and(Bracket::started);
-        if let Some(b) = self.bracket.as_ref().filter(|_| locked) {
-            (self.event, self.seed) = (b.event, b.seed);
+        // The event is fixed once a match has been played. Each round's field
+        // can be chosen until one of its matches has been played.
+        let started = self.bracket.as_ref().is_some_and(Bracket::started);
+        let choosing = self.bracket.as_ref().map_or(Some(0), Bracket::open_round);
+        if let Some(b) = &self.bracket {
+            if started {
+                self.event = b.event;
+            }
+            if choosing.is_none() {
+                self.seed = b.fields[b.current_round()];
+            }
         }
-        ui.add_enabled_ui(!locked && self.show.is_none(), |ui| {
+        ui.add_enabled_ui(!started && self.show.is_none(), |ui| {
             ui.horizontal(|ui| {
                 ui.label("Event");
                 ui.selectable_value(&mut self.event, Event::Race, "race").on_hover_text("Two creatures race side by side on the same track: the one that gets farther wins");
                 ui.selectable_value(&mut self.event, Event::Sumo, "sumo").on_hover_text("Push the other creature off the platform");
             });
+        });
+        let title = match &self.bracket {
+            Some(b) => {
+                let name = round_name(choosing.unwrap_or_else(|| b.current_round()), b.rounds.len()).to_lowercase();
+                if name.starts_with("round") { format!("Field of {name}") } else { format!("Field of the {name}") }
+            }
+            None => "Field".into(),
+        };
+        ui.label(RichText::new(title).strong());
+        ui.add_enabled_ui(choosing.is_some() && self.show.is_none(), |ui| {
             ui.horizontal(|ui| {
-                ui.label("Field");
-                ui.label(RichText::new(format!("environment {}", self.seed)).strong());
+                ui.label("environment");
+                ui.add(egui::DragValue::new(&mut self.seed).range(0..=9999))
+                    .on_hover_text("The environment seed (0 to 9999): click to type a chosen one, or drag. The same seed always gives the same field.");
                 if ui.button("New field").on_hover_text("A random environment seed: new hills, terrain, slope and friction").clicked() {
                     self.seed = environment::new_seed();
                 }
             });
         });
-        // An unplayed draw follows the settings (and the folder's rules).
-        if let Some(b) = self.bracket.as_mut().filter(|_| !locked) {
-            (b.event, b.seed, b.rules) = (self.event, self.seed, cup_rules(rules, self.event, self.seed));
+        let over = self.bracket.as_ref().is_some_and(|b| b.champion().is_some());
+        let hint = if over {
+            "The cup is over: the field of every round is shown in the bracket."
+        } else if choosing.is_none() {
+            "This round has started: its field is fixed. The next round's field can be changed before its first match."
+        } else if started {
+            "Keep this field for the round, type a seed, or press New field. Later rounds keep it unless it is changed again."
+        } else {
+            "Type a seed for a chosen field, or press New field for a random one. Every round can get its own field, before its first match."
+        };
+        ui.label(RichText::new(hint).small().weak());
+        // The draw follows the choices (and, until it starts, the folder's rules).
+        if let Some(b) = self.bracket.as_mut() {
+            if !started {
+                (b.event, b.base) = (self.event, rules.clone());
+            }
+            if let Some(r) = choosing {
+                b.set_field(r, self.seed);
+            }
         }
-        let field = field_text(self.event, self.seed, &cup_rules(rules, self.event, self.seed));
-        ui.label(RichText::new(field).small());
+        let field_rules = match &self.bracket {
+            Some(b) => b.rules[choosing.unwrap_or_else(|| b.current_round())].clone(),
+            None => cup_rules(rules, self.event, self.seed),
+        };
+        ui.label(RichText::new(field_text(self.event, self.seed, &field_rules)).small());
         if self.event == Event::Race {
             ui.label(RichText::new(format!("Races in the cup last a minute ({RACE_TIME:.0} s instead of the usual {:.0} s).", rules.race_time)).small().weak());
         }
@@ -860,8 +951,8 @@ impl Cup {
                 .small()
                 .weak(),
         );
-        if locked {
-            ui.label(RichText::new("The cup has started: its event and field are fixed.").small().weak());
+        if started {
+            ui.label(RichText::new("The cup has started: its event is fixed.").small().weak());
         }
         ui.separator();
 
@@ -975,8 +1066,15 @@ impl Cup {
             };
             shadow_text(&painter, rect.center_top() + Vec2::new(0.0, 14.0), Align2::CENTER_TOP, title, scene::display(30.0), GOLD);
             let field = Rect::from_min_max(Pos2::new(rect.left() + 16.0, rect.bottom() - preview_h - 10.0), Pos2::new(rect.right() - 16.0, rect.bottom() - 10.0));
-            let field_rules = self.bracket.as_ref().map_or_else(|| cup_rules(rules, self.event, self.seed), |b| b.rules.clone());
-            self.draw_field(&painter, field, &field_rules);
+            // The field of the round being played (or chosen).
+            let (field_rules, label) = match &self.bracket {
+                Some(b) => {
+                    let r = b.current_round();
+                    (b.rules[r].clone(), format!("{} · ENVIRONMENT {}", round_name(r, b.rounds.len()).to_uppercase(), b.fields[r]))
+                }
+                None => (cup_rules(rules, self.event, self.seed), format!("THE FIELD · ENVIRONMENT {}", self.seed)),
+            };
+            draw_field(&painter, field, &field_rules, event, label);
             let Some(b) = &self.bracket else {
                 shadow_text(
                     &painter,
@@ -1000,8 +1098,14 @@ impl Cup {
                 Rect::from_center_size(Pos2::new(area.left() + col * r as f32 + w / 2.0, y), Vec2::new(w, card.y))
             };
             let next = b.next();
+            let current = b.current_round();
             for (r, round) in b.rounds.iter().enumerate() {
-                shadow_text(&painter, Pos2::new(area.left() + col * r as f32 + w / 2.0, area.top() - 8.0), Align2::CENTER_BOTTOM, round_name(r, n).to_uppercase(), FontId::proportional(12.0), Color32::from_gray(170));
+                // Each round's name, and its field once it is the round's turn.
+                let head = Pos2::new(area.left() + col * r as f32 + w / 2.0, area.top() - 8.0);
+                shadow_text(&painter, head - Vec2::new(0.0, 13.0), Align2::CENTER_BOTTOM, round_name(r, n).to_uppercase(), FontId::proportional(12.0), Color32::from_gray(170));
+                if r <= current {
+                    shadow_text(&painter, head, Align2::CENTER_BOTTOM, format!("environment {}", b.fields[r]), FontId::proportional(11.0), Color32::from_gray(140));
+                }
                 for (m, x) in round.iter().enumerate() {
                     let rc = pos(r, m);
                     // The line to the next round, gold once decided.
@@ -1033,22 +1137,6 @@ impl Cup {
         if let Some((r, m)) = clicked {
             self.start(r, m);
         }
-    }
-
-    /// The field of the cup, small, at the bottom of the bracket.
-    fn draw_field(&self, painter: &egui::Painter, rect: Rect, rules: &Rules) {
-        let p = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
-        p.rect_filled(rect, 10.0, Color32::from_rgb(20, 22, 40));
-        match self.event {
-            Event::Race => environment::draw_terrain(&p, rect.shrink2(Vec2::new(30.0, 26.0)), rules, scene::Backdrop::Stadium),
-            Event::Sumo => environment::draw_ring(&p, rect, rules),
-        }
-        p.rect_stroke(rect, 10.0, Stroke::new(1.5, Color32::from_rgb(90, 96, 140)), StrokeKind::Inside);
-        let label = format!("THE FIELD · ENVIRONMENT {}", self.seed);
-        let at = rect.center_top() + Vec2::new(0.0, 8.0);
-        let size = p.layout_no_wrap(label.clone(), FontId::proportional(13.0), Color32::WHITE).size();
-        p.rect_filled(Rect::from_center_size(at + Vec2::new(0.0, size.y / 2.0), size + Vec2::new(20.0, 8.0)), 8.0, Color32::from_black_alpha(170));
-        p.text(at, Align2::CENTER_TOP, label, FontId::proportional(13.0), Color32::WHITE);
     }
 
     fn draw_show(&mut self, ui: &mut egui::Ui) {
@@ -1130,6 +1218,21 @@ impl Cup {
             self.back();
         }
     }
+}
+
+/// A field, small, at the bottom of the bracket, with `label` on it.
+fn draw_field(painter: &egui::Painter, rect: Rect, rules: &Rules, event: Event, label: String) {
+    let p = painter.with_clip_rect(rect.intersect(painter.clip_rect()));
+    p.rect_filled(rect, 10.0, Color32::from_rgb(20, 22, 40));
+    match event {
+        Event::Race => environment::draw_terrain(&p, rect.shrink2(Vec2::new(30.0, 26.0)), rules, scene::Backdrop::Stadium),
+        Event::Sumo => environment::draw_ring(&p, rect, rules),
+    }
+    p.rect_stroke(rect, 10.0, Stroke::new(1.5, Color32::from_rgb(90, 96, 140)), StrokeKind::Inside);
+    let at = rect.center_top() + Vec2::new(0.0, 8.0);
+    let size = p.layout_no_wrap(label.clone(), FontId::proportional(13.0), Color32::WHITE).size();
+    p.rect_filled(Rect::from_center_size(at + Vec2::new(0.0, size.y / 2.0), size + Vec2::new(20.0, 8.0)), 8.0, Color32::from_black_alpha(170));
+    p.text(at, Align2::CENTER_TOP, label, FontId::proportional(13.0), Color32::WHITE);
 }
 
 /// `text` shortened in the middle with "…" to fit in `max` pixels: the end
@@ -1420,8 +1523,9 @@ mod tests {
         let json = std::fs::read_to_string(&saved).unwrap();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["champion"], b.contestants[champion].name);
-        assert_eq!(v["environment_seed"], 4711);
-        assert_eq!(v["rules"]["race_time"], 60.0);
+        assert_eq!(v["rounds"][0]["environment_seed"], 4711);
+        assert!(v["rounds"][1]["environment"].as_str().unwrap().contains("races last 60 s"), "{}", v["rounds"][1]);
+        assert_eq!(b.rules[1].race_time, 60.0);
         let o = &v["rounds"][1]["matches"][0]["outcome"];
         assert!(o["distances_m"][0].is_number() && o["decided_by"].is_string(), "{o}");
         // The winner went farther.
@@ -1433,7 +1537,7 @@ mod tests {
         assert!(files[0].as_str().unwrap().contains("[[segment]]"), "{files}");
         let csv = std::fs::read_to_string(saved.with_extension("csv")).unwrap();
         assert_eq!(csv.lines().count(), 3, "{csv}");
-        assert!(csv.lines().nth(2).unwrap().starts_with("\"Final\",1,"));
+        assert!(csv.lines().nth(2).unwrap().starts_with("\"Final\",4711,1,"), "{csv}");
     }
 
     #[test]
@@ -1441,7 +1545,7 @@ mod tests {
         let (cup, _) = play_cup(Event::Sumo, "arena-cup-sumo");
         let b = cup.bracket.as_ref().unwrap();
         assert!(b.champion().is_some());
-        assert!(b.rules.terrain_roughness > 0.0);
+        assert!(b.rules[0].terrain_roughness > 0.0);
         let json = std::fs::read_to_string(results(&cup)).unwrap();
         assert!(json.contains("\"sumo\"") && json.contains("\"margin\""), "{json}");
         // Watching a match again shows the same winner and changes nothing.
@@ -1467,6 +1571,68 @@ mod tests {
     }
 
     #[test]
+    fn every_round_can_have_its_own_field() {
+        // 3 creatures: round 1 has one match (and a bye), then the final.
+        let (mut cup, _) = draw_cup(Event::Race, "arena-cup-fields");
+        let b = cup.bracket.as_mut().unwrap();
+        assert_eq!(b.open_round(), Some(0));
+        b.set_field(0, 100);
+        play(&mut cup, 1);
+        let b = cup.bracket.as_mut().unwrap();
+        assert_eq!(b.open_round(), Some(1), "the final's field can be chosen before it is played");
+        assert_eq!(b.fields, vec![100, 100], "a round keeps the last field unless it is changed");
+        b.set_field(1, 200);
+        assert_eq!(b.fields, vec![100, 200], "the round already played keeps its field");
+        assert_eq!(toml::to_string(&b.rules[1]).unwrap(), toml::to_string(&cup_rules(&b.base, Event::Race, 200)).unwrap());
+        play(&mut cup, 1);
+        let b = cup.bracket.as_ref().unwrap();
+        assert!(b.champion().is_some() && b.open_round().is_none());
+        // The saved file has each round's field, and the final is watched again on its own.
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(results(&cup)).unwrap()).unwrap();
+        assert_eq!((v["rounds"][0]["environment_seed"].as_u64(), v["rounds"][1]["environment_seed"].as_u64()), (Some(100), Some(200)));
+        cup.start(1, 0);
+        assert_eq!(cup.show.as_ref().unwrap().arenas[0].rules.terrain_seed, 200);
+        let mut again = Cup::new();
+        again.sound.on = false;
+        again.open(&results(&cup));
+        assert_eq!(again.bracket.as_ref().unwrap().fields, vec![100, 200]);
+    }
+
+    #[test]
+    fn a_cup_saved_with_one_field_for_all_rounds_still_opens() {
+        let (mut cup, _) = draw_cup(Event::Race, "arena-cup-old-file");
+        play(&mut cup, 1);
+        let saved = results(&cup);
+        let b = cup.bracket.as_ref().unwrap();
+        // The file as the version before saved it: one field, and the cup's rules.
+        let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+        let o = v.as_object_mut().unwrap();
+        o.remove("folder_rules");
+        o.remove("folder_rules_toml");
+        o.insert("environment_seed".into(), 4711.into());
+        o.insert("rules_toml".into(), toml::to_string(&b.rules[0]).unwrap().into());
+        for round in o["rounds"].as_array_mut().unwrap() {
+            let round = round.as_object_mut().unwrap();
+            round.remove("environment_seed");
+            round.remove("environment");
+        }
+        std::fs::write(&saved, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+        let mut again = Cup::new();
+        again.sound.on = false;
+        again.open(&saved);
+        let a = again.bracket.as_ref().unwrap_or_else(|| panic!("{:?}", again.message));
+        assert_eq!(a.fields, vec![4711, 4711]);
+        for r in 0..2 {
+            assert_eq!(toml::to_string(&a.rules[r]).unwrap(), toml::to_string(&b.rules[r]).unwrap());
+        }
+        // It goes on, and is saved again in the new form.
+        play(&mut again, 1);
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
+        assert_eq!(v["rounds"][1]["environment_seed"], 4711);
+        assert!(v.get("rules_toml").is_none() && v["folder_rules_toml"].is_string());
+    }
+
+    #[test]
     fn a_saved_cup_opens_again_and_its_matches_replay_the_same() {
         for (event, dir_name) in [(Event::Race, "arena-cup-reopen-race"), (Event::Sumo, "arena-cup-reopen-sumo")] {
             let (cup, dir) = play_cup(event, dir_name);
@@ -1478,8 +1644,10 @@ mod tests {
             again.sound.on = false;
             again.open(&results(&cup));
             let (a, b) = (cup.bracket.as_ref().unwrap(), again.bracket.as_ref().expect("opened"));
-            assert_eq!((b.event, b.seed, b.champion()), (a.event, a.seed, a.champion()));
-            assert_eq!(toml::to_string(&b.rules).unwrap(), toml::to_string(&a.rules).unwrap());
+            assert_eq!((b.event, &b.fields, b.champion()), (a.event, &a.fields, a.champion()));
+            for (x, y) in b.rules.iter().zip(&a.rules) {
+                assert_eq!(toml::to_string(x).unwrap(), toml::to_string(y).unwrap());
+            }
             assert!(!again.draw_fixed() && b.next().is_none());
             // Every played match, simulated again from the saved files, has the same winner.
             let played: Vec<(usize, usize, Option<usize>)> =
@@ -1492,7 +1660,7 @@ mod tests {
                 while !show.done() {
                     show.step_all();
                 }
-                let side = decide(show, again.bracket.as_ref().unwrap().seed).0;
+                let side = decide(show, again.bracket.as_ref().unwrap().fields[r]).0;
                 assert_eq!(again.bracket.as_ref().unwrap().rounds[r][m].players[side], winner, "{event:?}, round {r} match {m}");
                 again.back();
             }
