@@ -1,0 +1,112 @@
+name = "Rex Stander"
+author = "example"
+color = [
+    120,
+    140,
+    70,
+]
+
+[brain]
+frequency = 0.2
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.35
+width = 0.1
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.12
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -1.0
+angle = 180.0
+length = 0.35
+width = 0.06
+amplitude = 29.94077930512106
+offset = 44.471064231099575
+phase = 42.16391852861457
+depth = 0.06
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 1.0
+angle = 20.0
+length = 0.2
+width = 0.08
+amplitude = 10.41435747373901
+offset = -17.066900031764273
+phase = 180.0
+depth = 0.08
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.3
+angle = -70.0
+length = 0.2
+width = 0.06
+amplitude = 8.37611903335514
+offset = 14.728512348428147
+phase = -69.36727167570841
+depth = 0.06
+side = 0.7
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 171.67339762773395
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -40.0
+length = 0.2
+width = 0.05
+amplitude = 13.912395353457153
+offset = 0.9188010531707178
+phase = -44.734015501977154
+depth = 0.05
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 4
+attach = 1.0
+angle = 110.0
+length = 0.16
+width = 0.05
+amplitude = 5.0
+offset = 0.0
+phase = -180.0
+depth = 0.08
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d stand brain"
+fitness = 5.899777474811436
+evaluations = 12000

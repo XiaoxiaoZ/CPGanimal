@@ -1,0 +1,60 @@
+# A four-legged creature: a flat torso and two pairs of legs. Each leg is
+# written once with mirror = true; the copy on the other side moves half a
+# cycle later, so the legs trot.
+name = "Dog"
+author = "example"
+color = [200, 140, 70]
+
+[brain]
+frequency = 1.5
+coupling = 4.0
+
+# Torso: 0.5 m long, 0.12 m high, 0.25 m wide.
+[[segment]]
+length = 0.5
+width = 0.12
+depth = 0.25
+
+# Front leg (right side, and its mirror on the left): straight down.
+[[segment]]
+parent = 0
+attach = 0.8
+side = 1.0
+angle = -90.0
+length = 0.22
+width = 0.06
+amplitude = 30.0
+phase = 0.0
+mirror = true
+
+# Its lower leg, a little bent.
+[[segment]]
+parent = 1
+attach = 1.0
+angle = 20.0
+length = 0.2
+width = 0.05
+amplitude = 20.0
+phase = 90.0
+
+# Back leg.
+[[segment]]
+parent = 0
+attach = -0.8
+side = 1.0
+angle = -90.0
+length = 0.22
+width = 0.06
+amplitude = 30.0
+phase = 180.0
+mirror = true
+
+# Its lower leg.
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -20.0
+length = 0.2
+width = 0.05
+amplitude = 20.0
+phase = 270.0

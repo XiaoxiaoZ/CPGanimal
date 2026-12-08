@@ -1,0 +1,112 @@
+﻿name = "Stander"
+author = "example"
+color = [
+    120,
+    140,
+    70,
+]
+
+[brain]
+frequency = 1.273036881406357
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.1711411484721496
+width = 0.05
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.184865626576114
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.7758053849387785
+angle = -167.89499468324092
+length = 0.1
+width = 0.05
+amplitude = 51.84155347778608
+offset = 0.6887386329314467
+phase = 51.05893490424137
+depth = 0.08363569151842626
+side = 0.2249737401884091
+splay = 7.233265259590013
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.5332149248843143
+angle = 128.5131452096523
+length = 0.22647690723318326
+width = 0.08118966947661665
+amplitude = 10.328044447752927
+offset = -20.152078574417068
+phase = 73.47845065564948
+depth = 0.1193521016607431
+side = -0.734315854993171
+splay = -12.89225174789479
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.039763358228727785
+angle = -69.99999999999999
+length = 0.17644974865772617
+width = 0.06714320400430575
+amplitude = 9.59041273994206
+offset = 38.7067643312312
+phase = 0.0
+depth = 0.14645240181427605
+side = -0.17785781008792778
+splay = -45.001249931433065
+axis = "roll"
+mirror = true
+mirror_phase = 145.66971086367
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -22.65278306785123
+length = 0.20123047433800692
+width = 0.23681909006435636
+amplitude = 16.76082630085254
+offset = -4.9953552081070995
+phase = 102.2642237452701
+depth = 0.13204333231217624
+side = -0.26610502447591866
+splay = -67.47603220002154
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 4
+attach = 1.0
+angle = 163.95449965330204
+length = 0.3573097123386961
+width = 0.11674324837234465
+amplitude = 5.0
+offset = 4.305537754798266
+phase = 180.0
+depth = 0.11609366591337239
+side = -0.3087979016019269
+splay = -2.7512999601594856
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d stand body"
+fitness = 14.999397059464117
+evaluations = 12000

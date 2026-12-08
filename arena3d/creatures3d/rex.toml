@@ -1,0 +1,112 @@
+name = "Rex"
+author = "example"
+color = [
+    120,
+    140,
+    70,
+]
+
+[brain]
+frequency = 3.0
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.35
+width = 0.1
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.12
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -1.0
+angle = 180.0
+length = 0.35
+width = 0.06
+amplitude = 0.0
+offset = -8.490370936231585
+phase = -76.87202222807954
+depth = 0.06
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 1.0
+angle = 20.0
+length = 0.2
+width = 0.08
+amplitude = 10.977582844788769
+offset = 38.56303782346214
+phase = -150.04631210432467
+depth = 0.08
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.3
+angle = -70.0
+length = 0.2
+width = 0.06
+amplitude = 14.515000877236485
+offset = -36.50536619681742
+phase = 19.234165790463635
+depth = 0.06
+side = 0.7
+splay = 0.0
+axis = "pitch"
+mirror = true
+mirror_phase = 173.17690288966608
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -40.0
+length = 0.2
+width = 0.05
+amplitude = 22.228974144057474
+offset = -3.1119905556362966
+phase = 78.14653416147536
+depth = 0.05
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 4
+attach = 1.0
+angle = 110.0
+length = 0.16
+width = 0.05
+amplitude = 0.0
+offset = 5.096759468907763
+phase = -41.677693757205105
+depth = 0.08
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "upright brain"
+fitness = 27.48193678727675
+evaluations = 12000
