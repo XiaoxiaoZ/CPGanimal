@@ -1,0 +1,132 @@
+<?xml version="1.0"?>
+<!-- A small four-legged robot, written by hand as an example of a URDF the
+     3D arena reads: a box body with a head fixed on, cylinder legs that bend
+     at the hip and the knee, ball feet fixed on the shins. 3 kg in all.
+     URDF axes: x forward, y left, z up. -->
+<robot name="Robot Dog">
+  <link name="base">
+    <inertial><mass value="1.6"/><inertia ixx="0.01" ixy="0" ixz="0" iyy="0.03" iyz="0" izz="0.04"/></inertial>
+    <visual><geometry><box size="0.5 0.2 0.1"/></geometry></visual>
+    <collision><geometry><box size="0.5 0.2 0.1"/></geometry></collision>
+  </link>
+  <link name="head">
+    <inertial><mass value="0.2"/><inertia ixx="0.0004" ixy="0" ixz="0" iyy="0.0004" iyz="0" izz="0.0005"/></inertial>
+    <collision><geometry><box size="0.12 0.12 0.1"/></geometry></collision>
+  </link>
+  <joint name="neck" type="fixed">
+    <parent link="base"/><child link="head"/>
+    <origin xyz="0.3 0 0.05"/>
+  </joint>
+
+  <!-- Front left leg -->
+  <link name="front_left_thigh">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.15"/><inertia ixx="0.0005" ixy="0" ixz="0" iyy="0.0005" iyz="0" izz="0.00005"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.025" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="front_left_hip" type="revolute">
+    <parent link="base"/><child link="front_left_thigh"/>
+    <origin xyz="0.2 0.125 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.2" upper="1.2" effort="5" velocity="10"/>
+  </joint>
+  <link name="front_left_shin">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.1"/><inertia ixx="0.0003" ixy="0" ixz="0" iyy="0.0003" iyz="0" izz="0.00002"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.02" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="front_left_knee" type="revolute">
+    <parent link="front_left_thigh"/><child link="front_left_shin"/>
+    <origin xyz="0 0 -0.2"/><axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="1.5" effort="5" velocity="10"/>
+  </joint>
+  <link name="front_left_foot">
+    <inertial><mass value="0.05"/><inertia ixx="0.00002" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00002"/></inertial>
+    <collision><geometry><sphere radius="0.03"/></geometry></collision>
+  </link>
+  <joint name="front_left_ankle" type="fixed">
+    <parent link="front_left_shin"/><child link="front_left_foot"/>
+    <origin xyz="0 0 -0.2"/>
+  </joint>
+
+  <!-- Front right leg: the mirror image of the front left one -->
+  <link name="front_right_thigh">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.15"/><inertia ixx="0.0005" ixy="0" ixz="0" iyy="0.0005" iyz="0" izz="0.00005"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.025" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="front_right_hip" type="revolute">
+    <parent link="base"/><child link="front_right_thigh"/>
+    <origin xyz="0.2 -0.125 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.2" upper="1.2" effort="5" velocity="10"/>
+  </joint>
+  <link name="front_right_shin">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.1"/><inertia ixx="0.0003" ixy="0" ixz="0" iyy="0.0003" iyz="0" izz="0.00002"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.02" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="front_right_knee" type="revolute">
+    <parent link="front_right_thigh"/><child link="front_right_shin"/>
+    <origin xyz="0 0 -0.2"/><axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="1.5" effort="5" velocity="10"/>
+  </joint>
+  <link name="front_right_foot">
+    <inertial><mass value="0.05"/><inertia ixx="0.00002" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00002"/></inertial>
+    <collision><geometry><sphere radius="0.03"/></geometry></collision>
+  </link>
+  <joint name="front_right_ankle" type="fixed">
+    <parent link="front_right_shin"/><child link="front_right_foot"/>
+    <origin xyz="0 0 -0.2"/>
+  </joint>
+
+  <!-- Rear left leg -->
+  <link name="rear_left_thigh">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.15"/><inertia ixx="0.0005" ixy="0" ixz="0" iyy="0.0005" iyz="0" izz="0.00005"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.025" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="rear_left_hip" type="revolute">
+    <parent link="base"/><child link="rear_left_thigh"/>
+    <origin xyz="-0.2 0.125 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.2" upper="1.2" effort="5" velocity="10"/>
+  </joint>
+  <link name="rear_left_shin">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.1"/><inertia ixx="0.0003" ixy="0" ixz="0" iyy="0.0003" iyz="0" izz="0.00002"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.02" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="rear_left_knee" type="revolute">
+    <parent link="rear_left_thigh"/><child link="rear_left_shin"/>
+    <origin xyz="0 0 -0.2"/><axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="1.5" effort="5" velocity="10"/>
+  </joint>
+  <link name="rear_left_foot">
+    <inertial><mass value="0.05"/><inertia ixx="0.00002" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00002"/></inertial>
+    <collision><geometry><sphere radius="0.03"/></geometry></collision>
+  </link>
+  <joint name="rear_left_ankle" type="fixed">
+    <parent link="rear_left_shin"/><child link="rear_left_foot"/>
+    <origin xyz="0 0 -0.2"/>
+  </joint>
+
+  <!-- Rear right leg -->
+  <link name="rear_right_thigh">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.15"/><inertia ixx="0.0005" ixy="0" ixz="0" iyy="0.0005" iyz="0" izz="0.00005"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.025" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="rear_right_hip" type="revolute">
+    <parent link="base"/><child link="rear_right_thigh"/>
+    <origin xyz="-0.2 -0.125 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.2" upper="1.2" effort="5" velocity="10"/>
+  </joint>
+  <link name="rear_right_shin">
+    <inertial><origin xyz="0 0 -0.1"/><mass value="0.1"/><inertia ixx="0.0003" ixy="0" ixz="0" iyy="0.0003" iyz="0" izz="0.00002"/></inertial>
+    <collision><origin xyz="0 0 -0.1"/><geometry><cylinder radius="0.02" length="0.2"/></geometry></collision>
+  </link>
+  <joint name="rear_right_knee" type="revolute">
+    <parent link="rear_right_thigh"/><child link="rear_right_shin"/>
+    <origin xyz="0 0 -0.2"/><axis xyz="0 1 0"/>
+    <limit lower="-1.5" upper="1.5" effort="5" velocity="10"/>
+  </joint>
+  <link name="rear_right_foot">
+    <inertial><mass value="0.05"/><inertia ixx="0.00002" ixy="0" ixz="0" iyy="0.00002" iyz="0" izz="0.00002"/></inertial>
+    <collision><geometry><sphere radius="0.03"/></geometry></collision>
+  </link>
+  <joint name="rear_right_ankle" type="fixed">
+    <parent link="rear_right_shin"/><child link="rear_right_foot"/>
+    <origin xyz="0 0 -0.2"/>
+  </joint>
+</robot>

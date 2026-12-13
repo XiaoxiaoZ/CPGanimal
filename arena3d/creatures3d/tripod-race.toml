@@ -1,0 +1,96 @@
+name = "Tripod (race)"
+author = "example"
+color = [
+    90,
+    160,
+    210,
+]
+
+[brain]
+frequency = 2.7833897370755647
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.12309294327782483
+width = 0.06358635556735906
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.15954690309824623
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.3292759558959337
+angle = -22.50233259890814
+length = 0.1857347417263378
+width = 0.12333279484606549
+amplitude = 10.555524166132448
+offset = 23.129706820151526
+phase = 174.86909376903895
+depth = 0.14534167047543092
+side = -0.7719192020827539
+splay = 53.18259311383193
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.5100793241650372
+angle = -100.72833705146105
+length = 0.17315803664775317
+width = 0.0777434469347977
+amplitude = 40.402489544552026
+offset = 2.8712603284083826
+phase = -42.616291567367995
+depth = 0.11509991076634624
+side = -0.02452248495557019
+splay = 54.96260791539217
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.7544416416275627
+angle = 26.23159369851794
+length = 0.3997593510847591
+width = 0.17376952133332454
+amplitude = 44.58979619966352
+offset = 30.41425622763478
+phase = 77.12351899634825
+depth = 0.17139760410635982
+side = -0.8622677347857602
+splay = -70.11028408168889
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 3
+attach = -0.024369052747408748
+angle = -14.182345932585747
+length = 0.7338756814808157
+width = 0.12399791636520126
+amplitude = 52.25146887872164
+offset = 35.15936954220156
+phase = 32.01548413822741
+depth = 0.13050876763691038
+side = -0.9771328474308189
+splay = 82.87731320465008
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d race auto quick"
+fitness = 13.49176138830144
+evaluations = 14620

@@ -1,0 +1,63 @@
+﻿# A fiddler crab: one big claw on the right, a small one on the left, and
+# two pairs of legs. The claws have no mirror: each is on one side only.
+name = "Fiddler Crab"
+author = "example"
+color = [220, 90, 60]
+
+[brain]
+frequency = 1.5
+coupling = 4.0
+
+# Segment 0, the body: wide and flat.
+[[segment]]
+length = 0.3
+width = 0.08
+depth = 0.3
+
+# Segment 1, the big claw: on the right side, at the front, turned outward.
+[[segment]]
+parent = 0
+attach = 0.9
+side = 1.0
+splay = 40.0
+angle = 10.0
+length = 0.35
+width = 0.1
+depth = 0.12
+amplitude = 20.0
+
+# Segment 2, the small claw: on the left side, at the front.
+[[segment]]
+parent = 0
+attach = 0.9
+side = -1.0
+splay = -30.0
+length = 0.12
+width = 0.05
+amplitude = 10.0
+phase = 180.0
+
+# Segment 3, the front legs (both sides: mirror), down and outward.
+[[segment]]
+parent = 0
+attach = 0.3
+side = 1.0
+splay = 70.0
+angle = -60.0
+length = 0.22
+width = 0.05
+amplitude = 30.0
+mirror = true
+
+# Segment 4, the back legs.
+[[segment]]
+parent = 0
+attach = -0.6
+side = 1.0
+splay = 100.0
+angle = -60.0
+length = 0.22
+width = 0.05
+amplitude = 30.0
+phase = 180.0
+mirror = true

@@ -1,0 +1,65 @@
+# A robot arm: the same file format as the animals, with its base fixed to
+# the ground. Each [[segment]] is one link (a box) and the joint that holds
+# it to its parent; the oscillators (the CPG) move the joints. Train it for
+# the task "draw": circles with the tip, as when wiping or polishing.
+name = "Robot Arm"
+author = "example"
+color = [240, 160, 40]
+fixed = true
+
+[brain]
+frequency = 1.0
+coupling = 4.0
+
+# Segment 0, the base: fixed to the ground (fixed = true above).
+[[segment]]
+length = 0.24
+width = 0.08
+depth = 0.24
+
+# Segment 1, the column: straight up from the middle of the base. Its joint
+# twists it around its own length (roll): the whole arm turns left and right.
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 90.0
+length = 0.2
+width = 0.08
+depth = 0.08
+axis = "roll"
+amplitude = 20.0
+phase = 0.0
+
+# Segment 2, the upper arm: from the top of the column, 40° above level.
+# Its joint (the shoulder) lifts it up and down (pitch).
+[[segment]]
+parent = 1
+attach = 1.0
+angle = -50.0
+length = 0.3
+width = 0.06
+depth = 0.06
+amplitude = 15.0
+phase = 90.0
+
+# Segment 3, the forearm: from the end of the upper arm, bent 70° down.
+# Its joint is the elbow.
+[[segment]]
+parent = 2
+attach = 1.0
+angle = -70.0
+length = 0.28
+width = 0.05
+depth = 0.05
+amplitude = 10.0
+phase = 90.0
+
+# Segment 4, the hand: its far end is the tip, the pen that draws.
+# Its joint is the wrist.
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -20.0
+length = 0.1
+width = 0.05
+depth = 0.06

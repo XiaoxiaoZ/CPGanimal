@@ -1,0 +1,72 @@
+name = "Robot Bug (race)"
+author = ""
+urdf = "robot-bug.urdf"
+
+[brain]
+frequency = 2.993198858799345
+coupling = 4.0
+
+[joint.front_left_hip]
+amplitude = 30.562682400697355
+offset = 22.35213409978681
+phase = 97.44533572789908
+
+[joint.front_left_knee]
+amplitude = 50.307670571545444
+offset = -23.559377356612263
+phase = 55.19618537380288
+
+[joint.front_right_hip]
+amplitude = 30.562682400697355
+offset = -22.35213409978681
+phase = 31.807897939348095
+
+[joint.front_right_knee]
+amplitude = 50.307670571545444
+offset = 23.559377356612263
+phase = 55.3119189434056
+
+[joint.middle_left_hip]
+amplitude = 52.45245580124278
+offset = 22.433244756050314
+phase = 141.11642431982875
+
+[joint.middle_left_knee]
+amplitude = 31.560251529566116
+offset = -17.426618769399333
+phase = 165.26584821361735
+
+[joint.middle_right_hip]
+amplitude = 52.45245580124278
+offset = -22.433244756050314
+phase = 140.05227147379128
+
+[joint.middle_right_knee]
+amplitude = 31.560251529566116
+offset = 17.426618769399333
+phase = 178.45378834881922
+
+[joint.rear_left_hip]
+amplitude = 37.26168745509986
+offset = -16.734773219980994
+phase = -108.45517003896822
+
+[joint.rear_left_knee]
+amplitude = 7.275160064074138
+offset = -18.817958043620063
+phase = -118.70295072408538
+
+[joint.rear_right_hip]
+amplitude = 37.26168745509986
+offset = 16.734773219980994
+phase = -13.966675431850774
+
+[joint.rear_right_knee]
+amplitude = 7.275160064074138
+offset = 18.817958043620063
+phase = -77.84750787181892
+
+[meta]
+trained_for = "3d race auto normal"
+fitness = 17.356267538465435
+evaluations = 14624

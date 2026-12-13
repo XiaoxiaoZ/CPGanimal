@@ -1,0 +1,97 @@
+name = "Robot Arm (draw)"
+author = "example"
+color = [
+    240,
+    160,
+    40,
+]
+fixed = true
+
+[brain]
+frequency = 1.0972343206490607
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.24
+width = 0.08
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.24
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 90.0
+length = 0.2
+width = 0.08
+amplitude = 8.64377727048644
+offset = 0.06254141411931613
+phase = 85.94522807456104
+depth = 0.08
+side = 0.0
+splay = 0.0
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 1
+attach = 1.0
+angle = -50.0
+length = 0.3
+width = 0.06
+amplitude = 9.389952181308486
+offset = -5.485848969206046
+phase = 176.5597492951536
+depth = 0.06
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 2
+attach = 1.0
+angle = -70.0
+length = 0.28
+width = 0.05
+amplitude = 0.8642446013509925
+offset = 24.096911529505505
+phase = 11.998341468042753
+depth = 0.05
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -20.0
+length = 0.1
+width = 0.05
+amplitude = 0.5140708255331284
+offset = -45.0
+phase = -50.91022140870217
+depth = 0.06
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[meta]
+trained_for = "3d draw auto quick"
+fitness = 13.838265777652165
+evaluations = 18664

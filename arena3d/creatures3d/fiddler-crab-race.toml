@@ -1,0 +1,96 @@
+name = "Fiddler Crab (race)"
+author = "example"
+color = [
+    220,
+    90,
+    60,
+]
+
+[brain]
+frequency = 2.8678105227884876
+coupling = 4.0
+
+[[segment]]
+parent = 0
+attach = 0.0
+angle = 0.0
+length = 0.17551528896480303
+width = 0.10393956498879964
+amplitude = 0.0
+offset = 0.0
+phase = 0.0
+depth = 0.15031854978675788
+side = 0.0
+splay = 0.0
+axis = "pitch"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.3031720590090241
+angle = 150.9746171963767
+length = 0.8138608540328093
+width = 0.11343525747676492
+amplitude = 37.78792396202121
+offset = -12.132927182908645
+phase = 146.08450194361103
+depth = 0.11581391319652665
+side = 0.92276217047605
+splay = 62.91523554670172
+axis = "yaw"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = 0.2815489979981629
+angle = 89.87443482334652
+length = 0.23723909071082297
+width = 0.11892099146545647
+amplitude = 11.881811501110807
+offset = 45.0
+phase = -163.77481950408324
+depth = 0.06185106434208599
+side = 0.7443178264143215
+splay = 1.4666356015122801
+axis = "roll"
+mirror = false
+mirror_phase = 180.0
+
+[[segment]]
+parent = 0
+attach = -0.42424806275358284
+angle = 15.477839529092478
+length = 0.18665149478022994
+width = 0.16916039422501278
+amplitude = 28.955924509453336
+offset = 8.52928783100495
+phase = 66.25639618354086
+depth = 0.1418411974179429
+side = -0.29496495992609506
+splay = 59.25369794998818
+axis = "yaw"
+mirror = true
+mirror_phase = 197.27143822991044
+
+[[segment]]
+parent = 0
+attach = -0.3264422659750973
+angle = -117.42455925700332
+length = 0.43263355624508604
+width = 0.051748260026126223
+amplitude = 27.201567758246306
+offset = 13.229887339263364
+phase = 60.50639802189238
+depth = 0.05335842127041146
+side = 0.47150842899527423
+splay = 37.71597494869616
+axis = "pitch"
+mirror = true
+mirror_phase = 214.63593641851165
+
+[meta]
+trained_for = "3d race auto quick"
+fitness = 11.770120887885136
+evaluations = 11516
