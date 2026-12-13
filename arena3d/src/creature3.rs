@@ -3,11 +3,19 @@
 //! things a body in 3D needs: how deep a box is, where across its parent it is
 //! attached, which way its joint turns, and pairs of limbs.
 //!
+//! A creature can also be a URDF robot: `urdf = "robot.urdf"` instead of
+//! segments, and a `[joint.<name>]` table for how each of its joints moves
+//! (see urdf.rs). A `.urdf` file on its own loads too, moving by default.
+//!
 //! Axes: x forward, y up, z to the right.
 
+use crate::plan::Plan;
+use crate::urdf::Robot;
 use cpg_arena::creature::{Brain, Meta, Rules};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// The axis a joint turns around.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,12 +38,35 @@ pub struct Creature3 {
     pub author: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<[u8; 3]>,
+    /// A URDF robot instead of segments: its file, from this file's folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub urdf: Option<String>,
+    /// A robot arm: the torso (segment 0) is its base, fixed to the ground.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
     pub brain: Brain,
     /// Segment 0 is the torso; every other one hangs off an earlier one.
-    #[serde(rename = "segment")]
+    #[serde(rename = "segment", default, skip_serializing_if = "Vec::is_empty")]
     pub segments: Vec<Segment3>,
+    /// For a URDF robot: how each joint moves, by the joint's name (a joint
+    /// not here moves by default; see `Robot::brain_of`).
+    #[serde(rename = "joint", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub joints: BTreeMap<String, JointBrain>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+    /// The URDF robot, read.
+    #[serde(skip)]
+    pub robot: Option<Arc<Robot>>,
+}
+
+/// How a joint of a URDF robot moves: its oscillator's amplitude and offset
+/// (deg, or cm for a prismatic joint) and phase (deg).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct JointBrain {
+    pub amplitude: f64,
+    pub offset: f64,
+    pub phase: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -111,14 +142,63 @@ pub struct Part {
 }
 
 impl Creature3 {
+    /// A creature file (`.toml`), or a URDF file on its own (`.urdf`).
     pub fn load(path: &Path) -> Result<Self, String> {
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("urdf")) {
+            return Self::from_urdf(path);
+        }
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+        let mut c: Creature3 = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        if let Some(file) = &c.urdf {
+            if !c.segments.is_empty() {
+                return Err(format!("{}: a creature has segments or a urdf, not both", path.display()));
+            }
+            let urdf = path.parent().unwrap_or(Path::new(".")).join(file);
+            c.robot = Some(Arc::new(crate::urdf::load(&urdf)?));
+        }
+        Ok(c)
     }
 
+    /// A URDF robot as a creature, every joint moving by default.
+    pub fn from_urdf(path: &Path) -> Result<Self, String> {
+        let robot = crate::urdf::load(path)?;
+        Ok(Creature3 {
+            name: robot.name.clone(),
+            author: String::new(),
+            color: None,
+            urdf: path.file_name().map(|n| n.to_string_lossy().into_owned()),
+            fixed: false,
+            brain: Brain { frequency: 1.0, coupling: 4.0 },
+            segments: Vec::new(),
+            joints: BTreeMap::new(),
+            meta: None,
+            robot: Some(Arc::new(robot)),
+        })
+    }
+
+    /// Save as a creature file; a URDF robot's file is named from where this
+    /// one is (relative, so the two can move together; absolute on another drive).
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        let text = toml::to_string_pretty(self).map_err(|e| e.to_string())?;
+        let mut c = self.clone();
+        if let Some(robot) = &self.robot {
+            let here = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf));
+            c.urdf = Some(here.and_then(|h| relative(&h, &robot.path)).unwrap_or_else(|| robot.path.display().to_string()));
+        }
+        let text = toml::to_string_pretty(&c).map_err(|e| e.to_string())?;
         std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// What the physics builds.
+    pub fn plan(&self, rules: &Rules) -> Plan {
+        match &self.robot {
+            Some(robot) => robot.plan(&self.name, self.brain.frequency, self.brain.coupling, &self.joints, rules),
+            None => crate::plan::from_segments(self, rules),
+        }
+    }
+
+    /// How many bodies it is built of (boxes, or the robot's links merged by fixed joints).
+    pub fn body_count(&self) -> usize {
+        self.robot.as_ref().map_or_else(|| self.parts().len(), |r| r.bodies.len())
     }
 
     fn depth(s: &Segment3) -> f64 {
@@ -212,10 +292,31 @@ impl Creature3 {
         pairs
     }
 
-    /// What breaks the 3D rules (the 2D rules' limits, a volume budget instead of an area).
+    /// What breaks the 3D rules (the 2D rules' limits, a volume budget instead
+    /// of an area). A URDF robot is what its file says (its sizes, masses and
+    /// motors are its own): only how its joints move is checked.
     pub fn validate(&self, rules: &Rules) -> Result<(), Vec<String>> {
         let mut errs = Vec::new();
         let within = |v: f64, r: [f64; 2]| v.is_finite() && v >= r[0] - 1e-9 && v <= r[1] + 1e-9;
+        if let Some(robot) = &self.robot {
+            if !within(self.brain.frequency, rules.frequency) {
+                errs.push(format!("frequency {} outside {:?}", self.brain.frequency, rules.frequency));
+            }
+            for (name, b) in &self.joints {
+                let Some(j) = robot.joints.iter().find(|j| &j.name == name) else {
+                    errs.push(format!("[joint.{name}]: the robot has no joint '{name}'"));
+                    continue;
+                };
+                let (amp, off) = joint_ranges(j.kind, rules);
+                if !within(b.amplitude, amp) || !within(b.offset, off) {
+                    errs.push(format!("[joint.{name}]: amplitude {} or offset {} outside {amp:?} and {off:?}", b.amplitude, b.offset));
+                }
+            }
+            if robot.bodies.len() > MAX_ROBOT_BODIES {
+                errs.push(format!("{} bodies, at most {MAX_ROBOT_BODIES}", robot.bodies.len()));
+            }
+            return if errs.is_empty() { Ok(()) } else { Err(errs) };
+        }
         if self.segments.is_empty() {
             errs.push("needs at least one [[segment]]".into());
         }
@@ -269,20 +370,51 @@ pub struct Entry3 {
     pub creature: Result<Creature3, Vec<String>>,
 }
 
-/// Every creature file (`*.toml` but `arena.toml`) of `dir`, checked against `rules`, by file name.
+/// Every creature file (`*.toml` but `arena.toml`) of `dir`, and every URDF
+/// file no creature file there drives, checked against `rules`, by file name.
 pub fn load_folder(dir: &Path, rules: &Rules) -> Vec<Entry3> {
-    let mut paths: Vec<_> = std::fs::read_dir(dir)
-        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml") && p.file_name().is_some_and(|n| n != "arena.toml")).collect())
-        .unwrap_or_default();
-    paths.sort();
-    paths
-        .into_iter()
-        .map(|path| {
-            let creature = Creature3::load(&path).map_err(|e| vec![e]).and_then(|c| c.validate(rules).map(|_| c));
-            Entry3 { path, creature }
-        })
-        .collect()
+    let files: Vec<PathBuf> = std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    let has = |p: &PathBuf, ext: &str| p.extension().is_some_and(|x| x.eq_ignore_ascii_case(ext));
+    let check = |path: &Path| Creature3::load(path).map_err(|e| vec![e]).and_then(|c| c.validate(rules).map(|_| c));
+    let mut entries: Vec<Entry3> = files
+        .iter()
+        .filter(|p| has(p, "toml") && p.file_name().is_some_and(|n| n != "arena.toml"))
+        .map(|path| Entry3 { path: path.clone(), creature: check(path) })
+        .collect();
+    let driven: Vec<PathBuf> = entries.iter().filter_map(|e| e.creature.as_ref().ok()?.robot.as_ref().map(|r| r.path.clone())).collect();
+    for path in files.iter().filter(|p| has(p, "urdf")) {
+        if !driven.iter().any(|d| std::path::absolute(path).is_ok_and(|p| &p == d)) {
+            entries.push(Entry3 { path: path.clone(), creature: check(path) });
+        }
+    }
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    entries
 }
+
+/// `to` (a file) as a path from the folder `from`, with `/` (`../robots/dog.urdf`);
+/// None when they are on different drives.
+fn relative(from: &Path, to: &Path) -> Option<String> {
+    use std::path::Component;
+    let (a, b): (Vec<Component>, Vec<Component>) = (from.components().collect(), to.components().collect());
+    if a.first() != b.first() {
+        return None;
+    }
+    let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let mut parts: Vec<String> = vec!["..".to_string(); a.len() - same];
+    parts.extend(b[same..].iter().map(|c| c.as_os_str().to_string_lossy().into_owned()));
+    Some(parts.join("/"))
+}
+
+/// The amplitude and offset a joint of a URDF robot may have: deg, or cm for a prismatic joint.
+pub fn joint_ranges(kind: crate::plan::JointKind, rules: &Rules) -> ([f64; 2], [f64; 2]) {
+    match kind {
+        crate::plan::JointKind::Revolute => (rules.amplitude, rules.offset),
+        crate::plan::JointKind::Prismatic => ([0.0, 10.0], [-10.0, 10.0]),
+    }
+}
+
+/// At most this many bodies in a URDF robot (links joined by fixed joints are one).
+pub const MAX_ROBOT_BODIES: usize = 64;
 
 /// At most this many boxes, mirror copies included.
 pub const MAX_PARTS: usize = 16;
@@ -292,6 +424,27 @@ pub const MAX_VOLUME: f64 = 0.03;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_body_need_not_be_symmetric() {
+        let rules = crate::sim3::rules3d();
+        let load = |n: &str| Creature3::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("creatures3d").join(n)).unwrap();
+        // Nothing mirrored: every segment built once, on the side it says.
+        let tripod = load("tripod.toml");
+        assert!(tripod.validate(&rules).is_ok());
+        let parts = tripod.parts();
+        assert_eq!(parts.len(), tripod.segments.len());
+        assert!(parts[1].anchor[2] > 0.0 && parts[2].anchor[2] > 0.0 && parts[3].anchor[2] < 0.0, "two legs on the right, one on the left");
+        // Both: two claws once each, two pairs of legs.
+        let crab = load("fiddler-crab.toml");
+        assert!(crab.validate(&rules).is_ok());
+        assert_eq!(crab.parts().len(), 7);
+        // Trained, both walk.
+        for n in ["tripod-race.toml", "fiddler-crab-race.toml"] {
+            let d = crate::sim3::run_race(&load(n), &rules, crate::sim3::Start::EXACT);
+            assert!(d > 8.0, "{n}: {d}");
+        }
+    }
 
     fn arena_file(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(name)
@@ -306,6 +459,38 @@ mod tests {
         // As deep as wide.
         assert!(parts.iter().zip(&c.segments).all(|(p, s)| (p.half[2] * 2.0 - s.width).abs() < 1e-12));
         assert!(c.validate(&Rules::default()).is_ok(), "{:?}", c.validate(&Rules::default()));
+    }
+
+    #[test]
+    fn a_robot_file_finds_its_urdf_from_anywhere_and_a_folder_lists_bare_urdfs() {
+        assert_eq!(relative(Path::new("C:/a/b"), Path::new("C:/a/c/d.urdf")).as_deref(), Some("../c/d.urdf"));
+        assert_eq!(relative(Path::new("C:/a"), Path::new("C:/a/d.urdf")).as_deref(), Some("d.urdf"));
+        let dir = std::env::temp_dir().join("arena3d-robot-files");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("brains")).unwrap();
+        let urdf = dir.join("robot-dog.urdf");
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("creatures3d/robot-dog.urdf"), &urdf).unwrap();
+        let rules = Rules::default();
+        // A bare URDF is a creature of its own.
+        let folder = load_folder(&dir, &rules);
+        assert_eq!(folder.len(), 1);
+        let mut c = folder[0].creature.clone().unwrap();
+        // Saved in another folder, it names the URDF relative to it, and loads back.
+        c.joints.insert("front_left_hip".into(), JointBrain { amplitude: 20.0, offset: 5.0, phase: 30.0 });
+        let file = dir.join("brains").join("dog.toml");
+        c.save(&file).unwrap();
+        assert!(std::fs::read_to_string(&file).unwrap().contains("urdf = \"../robot-dog.urdf\""));
+        let back = Creature3::load(&file).unwrap();
+        assert_eq!(back.joints, c.joints);
+        assert_eq!(back.body_count(), 9);
+        // Next to the URDF, the creature file drives it: the bare URDF is not listed again.
+        c.save(&dir.join("dog.toml")).unwrap();
+        let folder = load_folder(&dir, &rules);
+        assert_eq!(folder.len(), 1, "{:?}", folder.iter().map(|e| &e.path).collect::<Vec<_>>());
+        assert!(folder[0].path.ends_with("dog.toml"));
+        // A joint the robot does not have is an error.
+        c.joints.insert("tail".into(), JointBrain::default());
+        assert!(c.validate(&rules).unwrap_err()[0].contains("tail"));
     }
 
     #[test]

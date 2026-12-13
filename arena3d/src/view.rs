@@ -1,20 +1,36 @@
 //! The 3D viewer: the creatures of a folder racing side by side, each in its
 //! own lane. Drag to turn the camera around, scroll to zoom; the camera
 //! follows the race. Drawn with egui's painter: every box face is a shaded
-//! polygon, farthest first.
+//! polygon, farthest first. A creature (or a URDF robot) can be trained here
+//! with a button: the training runs in the background, and the trained one
+//! is saved next to it and raced against it.
 
+use crate::design::Design;
 use cpg_arena::creature::Rules;
 use cpg_arena_3d::creature3::{load_folder, Entry3};
 use cpg_arena_3d::environment::{describe, environment, new_seed};
-use cpg_arena_3d::sim3::{corners, height_at, load_rules, rules3d, World3, LANE};
+use cpg_arena_3d::sim3::{height_at, load_rules, rules3d, World3, DRAW_RADIUS, LANE};
+use cpg_arena_3d::train::{auto_train, trained_name, trained_path, with_meta, AutoStatus, Effort, Level, Limit, Task};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use rapier3d::prelude::{Rotation, Vector};
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 const PALETTE: [[u8; 3]; 8] = [[230, 120, 40], [60, 150, 230], [90, 190, 90], [210, 80, 160], [240, 200, 50], [150, 110, 220], [60, 200, 190], [220, 70, 70]];
 
+/// What the window shows: the race (and training), or the design of an animal.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Race,
+    Design,
+}
+
 pub struct Viewer {
+    mode: Mode,
+    design: Design,
     folder: PathBuf,
     folder_text: String,
     rules: Rules,
@@ -34,11 +50,35 @@ pub struct Viewer {
     pitch: f32,
     dist: f32,
     target: Option<Vector>,
+    /// Automatic training: of which creature, for what, how far, how long.
+    train_pick: Option<PathBuf>,
+    train_task: Task,
+    train_level: Level,
+    train_effort: Effort,
+    training: Option<Training>,
+    /// What the last training did.
+    train_note: Option<(bool, String)>,
+    /// The race scores everyone by the circles their tip draws, not by distance.
+    score_circles: bool,
+}
+
+/// A training running in the background.
+struct Training {
+    name: String,
+    source: PathBuf,
+    started: Instant,
+    status: Arc<Mutex<Option<AutoStatus>>>,
+    stop: Arc<AtomicBool>,
+    /// Where it was saved and what it does now, or what went wrong.
+    done: Arc<Mutex<Option<Result<(PathBuf, String), String>>>>,
+    thread: std::thread::JoinHandle<()>,
 }
 
 impl Viewer {
     pub fn new(folder: PathBuf) -> Self {
         let mut v = Self {
+            mode: Mode::Race,
+            design: Design::new(),
             folder_text: folder.display().to_string(),
             folder,
             rules: Rules::default(),
@@ -56,6 +96,13 @@ impl Viewer {
             pitch: 0.38,
             dist: 4.5,
             target: None,
+            train_pick: None,
+            train_task: Task::Race,
+            train_level: Level::Body,
+            train_effort: Effort::Normal,
+            training: None,
+            train_note: None,
+            score_circles: false,
         };
         v.load();
         v
@@ -84,13 +131,25 @@ impl Viewer {
         self.running = false;
         self.accumulator = 0.0;
         self.target = None;
-        // Far enough back to see every lane.
-        self.dist = self.dist.max(2.5 + creatures.len() as f32 * LANE as f32 * 0.9);
+        if !creatures.is_empty() && creatures.iter().all(|c| c.fixed) {
+            // Arms: in front of them, near, to see their circles.
+            (self.yaw, self.pitch, self.dist) = (0.5, 0.3, 1.4 + creatures.len() as f32 * LANE as f32 * 0.55);
+        } else {
+            // Far enough back to see every lane.
+            self.dist = self.dist.max(2.5 + creatures.len() as f32 * LANE as f32 * 0.9);
+        }
     }
 
     /// The folder's rules on the chosen track.
     fn race_rules(&self) -> Rules {
         if self.seeded { environment(&self.rules, self.seed) } else { self.rules.clone() }
+    }
+
+    /// Open an animal's file in the design view, its segment `select` shown.
+    pub fn design(&mut self, file: &std::path::Path, select: Option<usize>) {
+        self.mode = Mode::Design;
+        self.design.open(file, &self.rules);
+        self.design.select(select);
     }
 
     /// Choose the track: the folder's own (None) or an environment seed.
@@ -124,9 +183,12 @@ impl Viewer {
         ui.horizontal(|ui| {
             ui.heading("CPG Arena 3D");
             ui.separator();
+            ui.selectable_value(&mut self.mode, Mode::Race, RichText::new("🏁 Race").size(15.0)).on_hover_text("Race the animals, and train them");
+            ui.selectable_value(&mut self.mode, Mode::Design, RichText::new("✏ Design").size(15.0)).on_hover_text("An animal's file and its shape side by side");
+            ui.separator();
             ui.label("Folder");
             let r = ui.add(egui::TextEdit::singleline(&mut self.folder_text).desired_width(260.0));
-            if ui.button("Load").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+            if ui.button("⟳ Reload").on_hover_text("Read the folder again: after you changed a file").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 self.folder = PathBuf::from(&self.folder_text);
                 self.load();
             }
@@ -136,6 +198,9 @@ impl Viewer {
                     self.folder = dir;
                     self.load();
                 }
+            }
+            if self.mode == Mode::Design {
+                return;
             }
             ui.separator();
             if ui.add_enabled(self.world.is_some(), egui::Button::new("▶ Start race")).clicked() {
@@ -158,7 +223,10 @@ impl Viewer {
                 match &e.creature {
                     Ok(c) => {
                         let mut on = self.selected.contains(&e.path);
-                        let parts = c.parts().len();
+                        let what = match &c.robot {
+                            Some(r) => format!("URDF, {} links, {} joints", r.bodies.len(), r.joints.len()),
+                            None => format!("{} boxes", c.body_count()),
+                        };
                         if ui.checkbox(&mut on, RichText::new(&c.name).strong()).changed() {
                             if on {
                                 self.selected.insert(e.path.clone());
@@ -167,7 +235,7 @@ impl Viewer {
                             }
                             changed = true;
                         }
-                        ui.label(RichText::new(format!("{file} · {parts} boxes")).small().weak());
+                        ui.label(RichText::new(format!("{file} · {what}")).small().weak());
                     }
                     Err(errs) => {
                         ui.colored_label(Color32::LIGHT_RED, format!("⚠ {file}"));
@@ -182,8 +250,19 @@ impl Viewer {
             self.reset();
         }
         ui.separator();
+        self.train_panel(ui);
+        ui.separator();
         ui.heading("Race");
-        ui.label(format!("Go forward as far as possible in {:.0} s.", self.rules.race_time));
+        ui.horizontal(|ui| {
+            ui.label("Score");
+            ui.selectable_value(&mut self.score_circles, false, "distance").on_hover_text("How far forward each one goes");
+            ui.selectable_value(&mut self.score_circles, true, "circles drawn").on_hover_text("The circles each one's tip draws (the far end of its last part), around where the tip starts");
+        });
+        ui.label(if self.score_circles {
+            format!("Draw circles with the tip, as many as possible in {:.0} s (at most one a second counts).", self.rules.race_time)
+        } else {
+            format!("Go forward as far as possible in {:.0} s.", self.rules.race_time)
+        });
         let before = (self.seeded, self.seed);
         ui.horizontal(|ui| {
             ui.label("Track");
@@ -207,13 +286,15 @@ impl Viewer {
             return;
         };
         ui.label(format!("t = {:.1} / {:.0} s", w.time, self.rules.race_time));
-        let mut order: Vec<(usize, f64)> = (0..w.racers.len()).map(|k| (k, w.progress(k))).collect();
+        let circles = self.score_circles;
+        let score = |k: usize| if circles { w.racers[k].drawn.abs() } else { w.progress(k) };
+        let mut order: Vec<(usize, f64)> = (0..w.racers.len()).map(|k| (k, score(k))).collect();
         order.sort_by(|a, b| b.1.total_cmp(&a.1));
         egui::Grid::new("standings").striped(true).show(ui, |ui| {
             for (rank, (k, d)) in order.iter().enumerate() {
                 ui.label(format!("{}", rank + 1));
                 ui.colored_label(self.colors[*k], &w.racers[*k].name);
-                ui.label(format!("{d:.2} m"));
+                ui.label(if circles { format!("{d:.1} circles") } else { format!("{d:.2} m") });
                 ui.end_row();
             }
         });
@@ -221,8 +302,148 @@ impl Viewer {
         ui.label(RichText::new("Drag to turn the camera, scroll to zoom.").small().weak());
     }
 
-    fn canvas(&mut self, ui: &mut egui::Ui) {
-        let (resp, painter) = ui.allocate_painter(ui.available_size(), Sense::drag());
+    /// Train a creature with a button: pick it, the task, how much may
+    /// change and for how long; it trains in the background.
+    fn train_panel(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Train");
+        self.poll_training();
+        if let Some(t) = &self.training {
+            let status = t.status.lock().unwrap().clone();
+            let secs = t.started.elapsed().as_secs();
+            ui.label(format!("Training {} …", t.name));
+            match status {
+                Some(s) => {
+                    ui.add(egui::ProgressBar::new(s.done() as f32).show_percentage());
+                    let stage = if s.stages > 1 { format!("step {} of {}: ", s.stage + 1, s.stages) } else { String::new() };
+                    ui.label(format!("{stage}its {}", s.what));
+                    ui.label(format!("best so far {:.2} {}", s.best, self.train_task.unit()));
+                }
+                None => {
+                    ui.add(egui::ProgressBar::new(0.0).show_percentage());
+                }
+            }
+            ui.label(RichText::new(format!("{}:{:02} so far", secs / 60, secs % 60)).small().weak());
+            if t.stop.load(Ordering::Relaxed) {
+                ui.label("Stopping: checking the best so far …");
+            } else if ui.button("■ Stop (keep the best so far)").clicked() {
+                t.stop.store(true, Ordering::Relaxed);
+            }
+            return;
+        }
+        let ok: Vec<(PathBuf, String, bool, bool)> = self.entries.iter().filter_map(|e| e.creature.as_ref().ok().map(|c| (e.path.clone(), c.name.clone(), c.robot.is_some(), c.fixed))).collect();
+        if ok.is_empty() {
+            ui.label("No creature to train in this folder.");
+            return;
+        }
+        if !self.train_pick.as_ref().is_some_and(|p| ok.iter().any(|(q, _, _, _)| q == p)) {
+            self.train_pick = Some(ok[0].0.clone());
+        }
+        let pick = self.train_pick.clone().unwrap_or_default();
+        let (_, name, robot, _) = ok.iter().find(|(p, _, _, _)| *p == pick).cloned().unwrap_or_default();
+        egui::Grid::new("train").num_columns(2).show(ui, |ui| {
+            ui.label("Creature");
+            egui::ComboBox::from_id_salt("train creature").selected_text(&name).width(150.0).show_ui(ui, |ui| {
+                for (p, n, _, _) in &ok {
+                    ui.selectable_value(&mut self.train_pick, Some(p.clone()), n);
+                }
+            });
+            ui.end_row();
+            ui.label("Task");
+            egui::ComboBox::from_id_salt("train task").selected_text(task_text(self.train_task)).width(150.0).show_ui(ui, |ui| {
+                for t in Task::ALL {
+                    ui.selectable_value(&mut self.train_task, t, task_text(t));
+                }
+            });
+            ui.end_row();
+            ui.label("Change");
+            if robot {
+                ui.label("its movement").on_hover_text("A URDF robot's body is its file: change the file to change the body");
+            } else {
+                egui::ComboBox::from_id_salt("train level").selected_text(level_text(self.train_level)).width(150.0).show_ui(ui, |ui| {
+                    for l in [Level::Brain, Level::Body, Level::Structure] {
+                        ui.selectable_value(&mut self.train_level, l, level_text(l));
+                    }
+                });
+            }
+            ui.end_row();
+            ui.label("Time");
+            ui.horizontal(|ui| {
+                for e in Effort::ALL {
+                    ui.selectable_value(&mut self.train_effort, e, e.name()).on_hover_text(effort_text(e));
+                }
+            });
+            ui.end_row();
+        });
+        if ui.button("🎓 Train automatically").on_hover_text("Tries thousands of versions, each from a few starts, and keeps the best; saved next to it as <name>-<task>.toml").clicked() {
+            self.start_training(pick);
+        }
+        if let Some((good, note)) = &self.train_note {
+            ui.label(RichText::new(note).color(if *good { Color32::from_rgb(120, 200, 120) } else { Color32::LIGHT_RED }));
+        }
+    }
+
+    fn start_training(&mut self, source: PathBuf) {
+        let Some(Ok(c)) = self.entries.iter().find(|e| e.path == source).map(|e| e.creature.clone()) else { return };
+        let (task, level, effort, rules) = (self.train_task, self.train_level, self.train_effort, self.race_rules());
+        let status = Arc::new(Mutex::new(None));
+        let stop = Arc::new(AtomicBool::new(false));
+        let done = Arc::new(Mutex::new(None));
+        let (s, st, d) = (status.clone(), stop.clone(), done.clone());
+        let src = source.clone();
+        let thread = std::thread::spawn(move || {
+            let result = auto_train(&c, std::slice::from_ref(&rules), task, level, Limit::Seconds(effort.seconds()), 1, |p| {
+                *s.lock().unwrap() = Some(p.clone());
+                !st.load(Ordering::Relaxed)
+            });
+            let out = trained_path(&src, task);
+            let unit = task.unit();
+            let mut best = result.creature;
+            best.name = trained_name(&c.name, task);
+            let note = if result.check.value() > result.before.value() {
+                format!(
+                    "{}: {:.2} {unit} on average from new starts ({:.2} at worst); before: {:.2} {unit}.",
+                    best.name, result.check.mean, result.check.worst, result.before.mean
+                )
+            } else {
+                format!("{}: training found nothing better ({:.2} {unit} on average): try longer, or change the body.", best.name, result.before.mean)
+            };
+            let saved = with_meta(best, &format!("3d {} auto {}", task.name(), effort.name()), result.check.mean, result.evaluations).save(&out);
+            *d.lock().unwrap() = Some(saved.map(|_| (out, note)));
+        });
+        self.train_note = None;
+        let name = self.entries.iter().find(|e| e.path == source).and_then(|e| e.creature.as_ref().ok()).map_or(String::new(), |c| c.name.clone());
+        self.training = Some(Training { name, source, started: Instant::now(), status, stop, done, thread });
+    }
+
+    /// A training that has finished: read the folder again and race the
+    /// trained creature against the one it came from.
+    fn poll_training(&mut self) {
+        let Some(t) = &self.training else { return };
+        let taken = t.done.lock().unwrap().take();
+        let result = match taken {
+            Some(r) => r,
+            // Ended with no result: it crashed (on a robot the physics cannot take).
+            None if t.thread.is_finished() => Err("the training stopped on an error: check the robot's file".to_string()),
+            None => return,
+        };
+        let source = t.source.clone();
+        self.training = None;
+        match result {
+            Ok((out, note)) => {
+                let file = out.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+                let against = if out == source { "Racing it." } else { "Racing it against the one it came from." };
+                self.train_note = Some((true, format!("Saved {file}. {note} {against}")));
+                self.load();
+                self.selected = [source, out.clone()].into_iter().filter(|p| self.entries.iter().any(|e| &e.path == p && e.creature.is_ok())).collect();
+                self.train_pick = Some(out);
+                self.score_circles = self.train_task == Task::Draw;
+                self.start();
+            }
+            Err(e) => self.train_note = Some((false, format!("Not trained: {e}"))),
+        }
+    }
+
+    fn canvas(&mut self, ui: &mut egui::Ui) {        let (resp, painter) = ui.allocate_painter(ui.available_size(), Sense::drag());
         let rect = resp.rect;
         let painter = painter.with_clip_rect(rect);
         if resp.dragged() {
@@ -242,7 +463,8 @@ impl Viewer {
         // Follow the leader (smoothly), a little behind so the chasers show too.
         let n = w.racers.len();
         let lead = (0..n).map(|k| w.com(k)[0]).filter(|x| x.is_finite()).fold(0.0, f64::max);
-        let goal = Vector::new(lead as f32 - 1.0, height_at(&w.terrain, lead as f32 - 1.0) + 0.25, 0.0);
+        let arms = w.racers.iter().all(|r| r.fixed);
+        let goal = if arms { Vector::new(0.3, 0.3, 0.0) } else { Vector::new(lead as f32 - 1.0, height_at(&w.terrain, lead as f32 - 1.0) + 0.25, 0.0) };
         let target = match self.target {
             Some(t) => t + (goal - t) * 0.08,
             None => goal,
@@ -260,15 +482,16 @@ impl Viewer {
 
         let lanes = (n as f32 - 1.0) / 2.0 * LANE as f32 + LANE as f32 / 2.0;
         draw_ground(&painter, &cam, target, lanes, terrain);
-        let boxes = w.boxes();
-        // Shadows on the ground, then the boxes, farthest face first.
+        let pieces = w.pieces();
+        // Shadows on the ground, then the shapes, farthest face first.
         let light = Vector::new(-0.35, -1.0, -0.25).normalize();
-        for b in &boxes {
-            let q = Rotation::from_xyzw(b.rotation[0], b.rotation[1], b.rotation[2], b.rotation[3]);
-            let on_ground: Vec<[f32; 2]> = corners(b.half)
+        for b in &pieces {
+            let on_ground: Vec<[f32; 2]> = b
+                .mesh
+                .points
                 .iter()
                 .map(|k| {
-                    let p = Vector::from(b.center) + q * *k;
+                    let p = b.pose.transform_point(*k);
                     let g = p + light * ((p.y - height_at(terrain, p.x)) / -light.y);
                     [g.x, g.z]
                 })
@@ -278,43 +501,51 @@ impl Viewer {
                 painter.add(Shape::convex_polygon(pts, Color32::from_black_alpha(70), Stroke::NONE));
             }
         }
-        let mut faces: Vec<(f32, Vec<Pos2>, Color32)> = Vec::new();
-        for b in &boxes {
-            let q = Rotation::from_xyzw(b.rotation[0], b.rotation[1], b.rotation[2], b.rotation[3]);
-            let center = Vector::from(b.center);
-            let world: Vec<Vector> = corners(b.half).iter().map(|k| center + q * *k).collect();
+        let mut faces: Vec<(f32, Vec<Pos2>, Color32, bool)> = Vec::new();
+        for b in &pieces {
             let base = self.colors[b.racer];
-            for axis in 0..3 {
-                for side in [0usize, 1] {
-                    let mut normal = Vector::ZERO;
-                    normal[axis] = if side == 1 { 1.0 } else { -1.0 };
-                    let normal = q * normal;
-                    let bit = 1 << axis;
-                    let (u, v) = ((1 << ((axis + 1) % 3)), (1 << ((axis + 2) % 3)));
-                    let idx = [0, u, u | v, v].map(|k| k | if side == 1 { bit } else { 0 });
-                    let mid = idx.iter().map(|&i| world[i]).sum::<Vector>() / 4.0;
-                    if (cam.tilt * normal).dot(cam.eye - cam.view(mid)) <= 0.0 {
-                        continue;
-                    }
-                    let pts: Option<Vec<Pos2>> = idx.iter().map(|&i| cam.project(world[i]).map(|p| p.0)).collect();
-                    let Some(pts) = pts else { continue };
-                    let lit = 0.38 + 0.62 * normal.dot(-light).max(0.0);
-                    faces.push(((cam.view(mid) - cam.eye).dot(cam.fwd), pts, shade(base, lit)));
+            for f in &b.mesh.polygons {
+                let world: Vec<Vector> = f.iter().map(|k| b.pose.transform_point(*k)).collect();
+                let normal = (world[1] - world[0]).cross(world[2] - world[0]).normalize_or_zero();
+                let mid = world.iter().copied().sum::<Vector>() / world.len() as f32;
+                if (cam.tilt * normal).dot(cam.eye - cam.view(mid)) <= 0.0 {
+                    continue;
                 }
+                let pts: Option<Vec<Pos2>> = world.iter().map(|&p| cam.project(p).map(|p| p.0)).collect();
+                let Some(pts) = pts else { continue };
+                let lit = 0.38 + 0.62 * normal.dot(-light).max(0.0);
+                faces.push(((cam.view(mid) - cam.eye).dot(cam.fwd), pts, shade(base, lit), b.mesh.edges));
             }
         }
         faces.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (_, pts, color) in faces {
+        for (_, pts, color, edges) in faces {
             // A face seen almost edge-on is a sliver: not worth drawing. The
             // edges are separate lines: a polygon's stroke would spike at its
-            // sharp corners.
-            let area = (0..4).map(|i| pts[i].x * pts[(i + 1) % 4].y - pts[(i + 1) % 4].x * pts[i].y).sum::<f32>().abs() / 2.0;
-            if area < 1.0 {
+            // sharp corners. Round shapes have no edges worth a line.
+            let n = pts.len();
+            let area = (0..n).map(|i| pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y).sum::<f32>().abs() / 2.0;
+            if area < if edges { 1.0 } else { 0.05 } {
                 continue;
             }
-            painter.add(Shape::convex_polygon(pts.clone(), color, Stroke::NONE));
-            for i in 0..4 {
-                painter.line_segment([pts[i], pts[(i + 1) % 4]], Stroke::new(1.0, shade(color, 0.6)));
+            painter.add(Shape::convex_polygon(pts.clone(), color, if edges { Stroke::NONE } else { Stroke::new(0.6, color) }));
+            if edges {
+                for i in 0..n {
+                    painter.line_segment([pts[i], pts[(i + 1) % n]], Stroke::new(1.0, shade(color, 0.6)));
+                }
+            }
+        }
+        // When scoring circles: each one's circle to draw, and its tip.
+        for (k, r) in w.racers.iter().enumerate().filter(|_| self.score_circles) {
+            let base = *w.world.bodies[r.bodies[0]].rotation();
+            let ring: Vec<Pos2> = (0..=48)
+                .filter_map(|i| {
+                    let a = i as f32 / 48.0 * std::f32::consts::TAU;
+                    cam.project(r.tip_rest + base * Vector::new(0.0, DRAW_RADIUS * a.sin(), DRAW_RADIUS * a.cos())).map(|p| p.0)
+                })
+                .collect();
+            painter.add(Shape::line(ring, Stroke::new(2.0, Color32::from_white_alpha(200))));
+            if let Some((p, _)) = cam.project(w.tip(k)) {
+                painter.circle(p, 4.5, self.colors[k], Stroke::new(1.5, Color32::WHITE));
             }
         }
         // Names over the creatures.
@@ -333,11 +564,38 @@ impl Viewer {
     }
 }
 
+fn task_text(t: Task) -> &'static str {
+    match t {
+        Task::Race => "race: go far",
+        Task::Upright => "upright: go far on its legs",
+        Task::Stand => "stand: stay up when pushed",
+        Task::Jump => "jump: high",
+        Task::Turn => "turn around",
+        Task::Draw => "draw: circles (a robot arm)",
+    }
+}
+
+fn level_text(l: Level) -> &'static str {
+    match l {
+        Level::Brain => "its movement",
+        Level::Body => "+ its body sizes",
+        Level::Structure => "+ its body plan",
+    }
+}
+
+fn effort_text(e: Effort) -> &'static str {
+    match e {
+        Effort::Quick => "A minute: a first try",
+        Effort::Normal => "Five minutes: usually good",
+        Effort::Long => "A quarter of an hour: the best"
+    }
+}
+
 const HAZE: Color32 = Color32::from_rgb(150, 178, 140);
 /// Nearest distance the camera draws (m).
 const NEAR: f32 = 0.1;
 
-fn shade(c: Color32, f: f32) -> Color32 {
+pub(crate) fn shade(c: Color32, f: f32) -> Color32 {
     let s = |v: u8| ((v as f32 * f).round().clamp(0.0, 255.0)) as u8;
     Color32::from_rgb(s(c.r()), s(c.g()), s(c.b()))
 }
@@ -347,7 +605,7 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()))
 }
 
-fn gradient(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Color32) {
+pub(crate) fn gradient(painter: &egui::Painter, rect: Rect, top: Color32, bottom: Color32) {
     let mut mesh = egui::Mesh::default();
     mesh.colored_vertex(rect.left_top(), top);
     mesh.colored_vertex(rect.right_top(), top);
@@ -434,9 +692,9 @@ fn hull(mut pts: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
 }
 
 /// A pinhole camera looking at a target.
-struct Camera {
-    eye: Vector,
-    fwd: Vector,
+pub(crate) struct Camera {
+    pub(crate) eye: Vector,
+    pub(crate) fwd: Vector,
     right: Vector,
     up: Vector,
     focal: f32,
@@ -448,7 +706,7 @@ struct Camera {
 }
 
 impl Camera {
-    fn new(target: Vector, yaw: f32, pitch: f32, dist: f32, rect: Rect, tilt: Rotation) -> Self {
+    pub(crate) fn new(target: Vector, yaw: f32, pitch: f32, dist: f32, rect: Rect, tilt: Rotation) -> Self {
         let back = Vector::new(pitch.cos() * yaw.cos(), pitch.sin(), pitch.cos() * yaw.sin());
         let eye = tilt * target + back * dist;
         let fwd = -back;
@@ -463,14 +721,14 @@ impl Camera {
     }
 
     /// Screen position and depth of a point, or None behind the camera.
-    fn project(&self, p: Vector) -> Option<(Pos2, f32)> {
+    pub(crate) fn project(&self, p: Vector) -> Option<(Pos2, f32)> {
         let d = self.view(p) - self.eye;
         let z = d.dot(self.fwd);
         (z > NEAR).then(|| (self.center + Vec2::new(d.dot(self.right) / z * self.focal, -d.dot(self.up) / z * self.focal), z))
     }
 
     /// A line on the screen: the part of a..b in front of the camera.
-    fn segment(&self, a: Vector, b: Vector) -> Option<[Pos2; 2]> {
+    pub(crate) fn segment(&self, a: Vector, b: Vector) -> Option<[Pos2; 2]> {
         let (za, zb) = ((self.view(a) - self.eye).dot(self.fwd), (self.view(b) - self.eye).dot(self.fwd));
         let near = NEAR * 1.01;
         if za < near && zb < near {
@@ -487,6 +745,16 @@ impl eframe::App for Viewer {
         let dt = ctx.input(|i| i.stable_dt).min(0.1) as f64;
         self.advance(dt);
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
+        if self.mode == Mode::Design {
+            let mut saved = false;
+            egui::Panel::left("design text").resizable(true).default_size(420.0).show(ui, |ui| saved = self.design.text_panel(ui, &self.folder, &self.entries, &self.rules));
+            egui::Panel::right("design info").resizable(true).default_size(360.0).show(ui, |ui| self.design.info_panel(ui, &self.rules));
+            egui::CentralPanel::default().show(ui, |ui| self.design.canvas(ui));
+            if saved {
+                self.load();
+            }
+            return;
+        }
         egui::Panel::left("side").resizable(true).default_size(250.0).show(ui, |ui| self.side_panel(ui));
         egui::CentralPanel::default().show(ui, |ui| self.canvas(ui));
         ctx.request_repaint();

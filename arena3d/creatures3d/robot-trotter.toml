@@ -1,0 +1,52 @@
+name = "Robot Trotter"
+author = ""
+urdf = "robot-dog.urdf"
+
+[brain]
+frequency = 2.7511707619495898
+coupling = 4.0
+
+[joint.front_left_hip]
+amplitude = 9.559259200870557
+offset = 42.01889386894604
+phase = -164.77995579422472
+
+[joint.front_left_knee]
+amplitude = 0.0
+offset = 12.490876049151453
+phase = 144.44372708584046
+
+[joint.front_right_hip]
+amplitude = 9.559259200870557
+offset = 42.01889386894604
+phase = -164.77995579422475
+
+[joint.front_right_knee]
+amplitude = 0.0
+offset = 12.490876049151453
+phase = -74.98224578047984
+
+[joint.rear_left_hip]
+amplitude = 32.78497207516774
+offset = -3.860287914185875
+phase = 180.0
+
+[joint.rear_left_knee]
+amplitude = 21.784249208007587
+offset = -45.0
+phase = -160.78557792015033
+
+[joint.rear_right_hip]
+amplitude = 32.78497207516774
+offset = -3.860287914185875
+phase = -178.9579339459977
+
+[joint.rear_right_knee]
+amplitude = 21.784249208007587
+offset = -45.0
+phase = -165.41538370817125
+
+[meta]
+trained_for = "3d race brain"
+fitness = 25.532449337060257
+evaluations = 6000

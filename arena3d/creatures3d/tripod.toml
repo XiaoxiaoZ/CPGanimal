@@ -1,0 +1,64 @@
+# A tripod: three legs, two on the right and one on the left, all different.
+# Nothing is mirrored: each segment is built once, on the side its `side`
+# says. Asymmetric bodies are allowed; whether they can walk straight is up
+# to training.
+name = "Tripod"
+author = "example"
+color = [90, 160, 210]
+
+[brain]
+frequency = 1.5
+coupling = 4.0
+
+# Segment 0, the body.
+[[segment]]
+length = 0.4
+width = 0.1
+depth = 0.2
+
+# Segment 1, the right front leg: long, down and a little forward.
+[[segment]]
+parent = 0
+attach = 0.8
+side = 1.0
+splay = 30.0
+angle = -70.0
+length = 0.26
+width = 0.06
+amplitude = 30.0
+phase = 0.0
+
+# Segment 2, the right back leg: shorter, down and a little back.
+[[segment]]
+parent = 0
+attach = -0.8
+side = 1.0
+splay = 120.0
+angle = -70.0
+length = 0.22
+width = 0.06
+amplitude = 30.0
+phase = 120.0
+
+# Segment 3, the left leg: in the middle, straight out and down, the
+# strongest, with a foot.
+[[segment]]
+parent = 0
+attach = 0.0
+side = -1.0
+splay = -90.0
+angle = -50.0
+length = 0.2
+width = 0.07
+amplitude = 25.0
+phase = 240.0
+
+# Segment 4, its foot.
+[[segment]]
+parent = 3
+attach = 1.0
+angle = -40.0
+length = 0.12
+width = 0.05
+amplitude = 20.0
+phase = 330.0
